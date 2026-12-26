@@ -1,0 +1,481 @@
+
+                                                                         .
+                                                                  .ued$$$$
+                                                             .ed$$$$$$$$$$
+                                                          zd$$$$$$$$$$$$$$
+                                                      .z$$$$$$$$$$$$$$$$$$
+                                                   .e$$$$$$$$$$$$$$$$$$$$$
+                                                .z?$$$$$$$$$$$$$$$$$$$$$$$
+                                              .d":$$$$$$$$$b"$$$$$$$$$$$$$
+                                            .dF:e$C",_"?$$$$k?$$$$$$$$$$$$
+                                          .d$Ce$$$$N."Mb."?$$b"$$$$$$$$$$$
+                      ,r                  "?$$$$$$$$$L MMN."$$b,?$$$$$$$$$
+                   .dM"            .ed$Fcecu.."?$$$$$$ `MMM `$$$c?$$$$$?$$
+                  dMM%         .e$$$$$$$$$$$$$$$e`$$$F dMMMb 3$$$$$PF".f4$
+                 dMMM        z$$$$$$$$$$$$$$$$$$$" .edMMMMMP `"?"   z$$ 4$
+                dMMMMe    .d$$$$$$$$$$$$$$$$$$$$b  ?MMMMMMP .z=  ud$$$F $$
+ $br            MMMMMMMbc"$$t?$$$$$$$$$$$$$$$$$b  Jc`?MMP" +" .d$$$$$P x$$
+ 3$$b."e.       `MMMMMMMMF `,,u`"??"??$$$$$$$$$  z$$$c  zP" z$$$$$$$$ :$$$
+ `$$$$k "$b.     `TMMMMMM" $$$$$bec...."$^$$?F z$$$$$P?= :d$$$$$$$$P :$$$$
+  $$$$$b.`?$$e.    `TTMM" d$$$$$$$$$$$$b. ? ",d$$$$$$P"""=3$$$$$$$F z$$$$$
+  ?$$$$$$c "$$$$e.     ud$"z?$P""  `"?$$$bud$$$$$$$F.zeec.`$$$$$F .d$$$$$$
+   $$$$$$$$u "$$$$$$$bd$$:"dP  ,ed$$$$$$$$$$$$$$$$":",u"$ d$$$"  d$$$$$$?$
+   `$$$$$$$$$c.`?$$$$$$$$eP ud$F.ebc`?$$$$$$$$$$$$ z$$$k dP"  ud$$$$$$$$b"
+    `?$$$$$$$$$$e,.""??7$$z$$$ J$$$$$c`?$$$$$$$$$F P"".. .ee$$$$$$$$$$$$$r
+      `?$$$$$$$$$$$$F`$$$$$$$";$$$P",,, :B$$$$$$$F dP"  d$$$$$$$$$$$$$$$$$
+         ""?????""   J$$$$$$$ $F`udP"  d$$$$$$$$$$ 9   z^$$$$$$$$$$$$$$$$$
+                     $$$$$$$F ud$$F    d$$$$$$$$$$ -ed$$F $$$$$$$$$$$$$$$$
+                    d$$$$$$$$$u"??   :d$$?$$$$$$$$L $$$$F $$$$$$$$$$$$$$$$
+                    $$$$$$$$$$$$$$$F)d$$$ $$$$$$$$$r'$$$ :$$$$$$$$$$$$$$$$
+                    $$$$$$$$$$$h,,e$$$$$F,$$$$$$$$$$.^$F     `"???$$$$$$$$
+                    ?$$$$$$$$$$$$$$$$$$P $$$$$$$$$$$$L'            `""?$$$
+                     "$$$$$$$$$$$$$$$$$ d$$$$$$$$$$$$$b
+                       `?$$$$$$$$$$$$$",$$$$$$$$$$$$$$$$k
+                          "?$$$$$$$$$Ld$$$$$$$$$$$$$$$$$$$r    .
+                            `?$$$$$$$$$$$$",."?$$$$$$$$$$$d$$$$"
+                               "$$$F`;<$$" $$$bbe$$$$$$$$$$$$F
+                                 "$b$L $$b $L ."?$$$$$$$$$$P"
+                                  `$$$ $$$$d$bJLu$$$$$$$$$$$b
+                                    ?$ ?$$$$$$$$$$$$$$$$??????c.
+                                     "L`$$$$$$$$$PF"".
+                                      `q`""""" ..:!! 9          "I have a problem" 
+                                        ?$L'!!!!!!!!! $.
+                                         "$b.`'''`,ueF"
+                                          `"====""
+                                          
+                                                   u"
+                                                  d"
+                                                 J"                  ,f
+                                                4" u                d$
+                                               ," z$              ;$$$
+                                              '  d$$             .$$$$
+                                    .          u$$$$L           .$$$$$.
+                                   4$   bec,,,..   `'           d$$$$$k
+                                  ,`"   $$$$$$$$$$$$$be.        $$$$$$$,
+                                 ;  '" <$$$$$$$$$$$$$$$$$bc  $  $$$$$$$F
+                                ;'    .$$$$$$$$$$$$$$$$$$$$ d$  $$$$$$$
+                              ,z,dP" d$$"9$$$$PPFF""??$$$$F d$L ?$$$$F
+        .....  "?$$$$bc.     ''` .zd$$$$ ""           "$$$$ $$$  $P"  >
+      `!!!!!!!!:  `?$$$$$$$$$$$$h'?$$$$$F      $c $$b  $$$$k$$$- .ed$"
+    !;. `'!!!!!!!!:  "$$$$$$$$$$$h ?$$$P  .,,e$$$ $$$.$$$$$$$$$ :$$"
+    !!!!;. `'!!!!!!i  3$$$$$$$$$$$F $$F %.`?$$$P"z$$$$$$$$$$$$$x$$e'
+ :r  !!!!!!!; `'!!!!!  $$$$$$$$$$$$ 4$b '$$ec,cd$$$$$$$$$$$$$$$$$$.
+ d$L `!!!!!!!!i `!!' .$$$$$$$$$$$$$  $$$c,,CB$$$$$$$$$$$$$$$$$$$$$"
+ $$$k `!!!!!!''''  .d$$$$$$$$$$$$$$L 9$$$$$$$$$$$$$$$$$$$$$$$$$$$$
+4$$$$$r       ..e$$$$$$$$$$$$$$$$$$$L ?$$$$$$$$$$$$$$$$$$$$$$$$$$F
+4$$$$$ $$$$$$$$$$$$$$$$$$$$$$$$$$$$$$c ?$$$$$$$$$$$$$$?3$$$$$$$$$
+`$$$$F4$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$r $$$$$$$$$$P"",d$$$$$$$$$"
+ 9$$$bd$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$ $$$$$P""   ="3$$$$$$$$$P
+ `$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$F P"   ,u,,zc$$$$$$$$$$$$
+  9$P?$$$$$$$$$$$$$$$$$$$$$$$$$$$$$P""  .ue$$$$$$$$$$$$$$$$$$$F
+       `?$$$$$$$$$$$$$$$$$$$$$$$P"  .e$$$$$$$$$$$$$$$$$$$$$$$$
+         ."$$$$$$$$$$$$$$$$$$$"  zd$$$$$$$$$$$$$$$$$$$$$$$$$$
+         ;;,?$$$$$$$$$$$$$$$F  z$$$$$$$$$$$$$$$$$$$$$$$$$$$$
+         (;<;.?$$$$$$$$$$$F   :$$$$$$$$$$$$$$$$$$$$$$$$$$$$
+          "+;;=="$$$$$$P"     $$$$$$$$$$$$$$$$$$$$$$$$$$$F  '
+                  """        d$$$$$$$$$$$$$$$$$$$$$$$$$$" ,'
+   "fuck off!!!"             d$$$$$$$$$$$$$$$$$$$$$$$$P"_,' .
+                         : $$$$$$$$$$$$$$$$$$$$$$P" _+'  zd$b
+                         ; "$$$$$$$$$$$$$$$$PF" _.-` .zd$$$$$$c
+                       : ';: `??$$$$PPFF"" __,-`  ,c$$$"$$$$$$$c
+                      J$$.`';;:...._....--`   ,c$$$$$F d$$$$$$$$b
+                    .d$$$$$eu. ````    .,ce$$$$$$$$$" d$$$$$$$$$$b
+                   z$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$"  d$$$$$$$$$$$$b
+                  d$$$$$$$$$$$$$$$$$$$$$$$$$$$$$F  .$$$$$$$$$$$$$$$b.
+                u$$$$$$$$$$$$$$$$$$$$$$$$$$$$$F   d$$$$$$$$$$$$$$$$$$.
+
+================================================================================
+  TLS TECHNICAL INVENTORY  -  TLS INVENTORY MANAGER
+  HOW TO RUN  -  DETAILED GUIDE
+  Version 1.0.0 (demo) . this version is only for the colection,altering and visulating the data for the Tls_equip360
+================================================================================
+
+This file explains, step by step, how to install, launch, use and remove the
+TLS Inventory Manager desktop application on Windows.
+
+You do NOT need to install Python or any other tool to use the ready-made
+installer. Everything the application needs is bundled inside the setup file.
+
+
+================================================================================
+  1. OVERVIEW
+================================================================================
+
+TLS Inventory Manager is a Windows desktop application (written in Python and
+Tkinter) used to manage the inventory Excel workbook:
+
+  * the inventory workbook (sheet "Feuil1"), used as the single source of
+    equipment data.
+
+The application:
+
+  * copies the selected workbook into a local "data" folder next to the app and
+    applies every edit to that working copy;
+  * remembers the selected file in a config file so the next launch reloads it
+    automatically;
+  * lets you add, edit, search, filter and clear/delete equipment rows;
+  * creates timestamped backups before saving;
+  * lets you build your own dispatch document templates (stored in the data
+    folder) and, from the live inventory data, save a dispatch receipt, export
+    it as an Excel file (a copy is also kept in data\dispatch_exports) and
+    generate/print a printable PDF dispatch document. Three base templates
+    (French, English and Arabic) are installed automatically; the FR/EN/AR
+    buttons start a new template from the matching base;
+  * keeps a local dispatch history so active dispatches reduce available stock.
+
+The original Excel file is never modified until you explicitly click
+"Save to original file" (or press Ctrl+S).
+
+
+================================================================================
+  2. BEFORE YOU START
+================================================================================
+
+Requirements:
+
+  * Windows 10 or Windows 11 (64-bit).
+  * No Python installation needed for the installer version.
+  * Microsoft Excel is recommended (to open the workbooks and recalculate
+    formulas), but it is not required to run the app itself.
+
+What you should have:
+
+  * The installer file:  TLSInventoryManager_Setup.exe
+  * Your inventory Excel workbook.
+
+Important:
+
+  * Close the Excel workbook in Microsoft Excel before saving it from this
+    application.
+  * The app is installed for the current user only. Administrator rights are
+    not required.
+
+
+================================================================================
+  3. INSTALLATION  -  STEP BY STEP
+================================================================================
+
+Step 1 - Run the installer
+  Double-click:  TLSInventoryManager_Setup.exe
+  If Windows shows a "User Account Control" prompt or a SmartScreen warning,
+  choose "Run anyway" / "Yes".
+
+Step 2 - Welcome screen
+  Read the welcome text and click "Next".
+
+Step 3 - Choose the destination folder (this is the folder-selection step)
+  The wizard offers a default folder:
+
+      %LOCALAPPDATA%\Programs\TLS Inventory Manager
+
+  (typically  C:\Users\<YourName>\AppData\Local\Programs\TLS Inventory Manager)
+
+  To keep the default, just click "Next".
+  To install somewhere else, click "Browse..." and pick your own folder
+  (for example  D:\Apps\TLS Inventory Manager ), then click "Next".
+
+Step 4 - Choose tasks and shortcuts
+  The wizard can create:
+      - a Start Menu shortcut,
+      - a Desktop shortcut.
+  Tick the ones you want and click "Next".
+
+Step 5 - Start Menu folder
+  Accept the default name and click "Next".
+
+Step 6 - Ready to install
+  Review the summary and click "Install".
+  The installer copies all files (the app, the Python runtime, all libraries,
+  the logo and the language file). This may take a moment.
+
+Step 7 - Finish
+  Leave "Launch TLS Inventory Manager" ticked to start the app immediately,
+  or untick it to launch later. Click "Finish".
+
+
+================================================================================
+  4. WHAT THE INSTALLER CREATES
+================================================================================
+
+Inside the folder you chose, the installer creates:
+
+  <Install folder>\
+      TLSInventoryManager.exe        Main application
+      product-management.png        Application logo
+      translations.json             UI languages (English / French / Arabic)
+      _internal\                    Bundled Python runtime and libraries
+      data\                         Holds the working copy, config.json and the
+                                    dispatch_templates folder once you use the app
+
+In your user profile it also creates the folders used for app data:
+
+  %APPDATA%\TLSInventoryManager\
+  %APPDATA%\TLSInventoryManager\Backups\
+
+  (typically  C:\Users\<YourName>\AppData\Roaming\TLSInventoryManager )
+
+
+================================================================================
+  5. FIRST LAUNCH
+================================================================================
+
+When you start the app for the first time:
+
+  1. A splash/main window opens with the TLS Technical Inventory header and the
+     application logo.
+
+  2. The app asks you to select the inventory Excel workbook. Browse to your
+     file and confirm.
+
+  3. The selected workbook is COPIED into the local "data" folder next to the
+     application. All editing from then on happens on that copy.
+
+  4. The original and working-copy paths are saved in:
+
+        <Install folder>\data\config.json
+
+     so the next time you launch the app it reloads the same workbook
+     automatically - you do not need to select it again.
+
+
+================================================================================
+  6. THE TABS  (MAIN SCREENS)
+================================================================================
+
+The main window is organised into tabs:
+
+  Tab              What it does
+  ---------------  ------------------------------------------------------------
+  Dashboard        Summary figures and quick status of the inventory.
+  Inventory        Browse and edit the inventory sheet ("Feuil1"):
+                   add, edit, search, filter, clear/delete equipment rows.
+  Dispatch         Create dispatch entries and save them, export the receipt
+                   as an Excel file (with a copy kept in data\dispatch_exports)
+                   or generate/print a printable PDF; quantities sent out
+                   reduce the available stock.
+  Templates        Create, duplicate, edit and delete your own dispatch
+                   document templates (title, headers, footers, signature
+                   cells, metadata fields and table columns). Three base
+                   templates (FR/EN/AR) are installed automatically, and the
+                   FR/EN/AR buttons start a new template from one of them.
+  History          List of dispatches; mark them Returned or Cancelled to
+                   release their quantities back to stock.
+  Charts           Visual charts of the inventory (see section 7).
+  Settings /       Change the language and manage the workbook path.
+  Language
+
+Use the search and filter controls at the top of a tabbed list to find rows
+quickly.
+
+
+================================================================================
+  7. CHARTS  -  FULL SCREEN
+================================================================================
+
+The Charts tab draws inventory figures using a "classic retro" style (aged
+paper background, ink outlines, muted colours, serif fonts).
+
+  * Click a chart to view it in a full-screen window.
+  * In the full-screen view you can zoom and inspect details.
+  * Close the full-screen window to return to the tab.
+
+
+================================================================================
+  8. SAVING CHANGES
+================================================================================
+
+There are two levels of saving:
+
+  1. Working copy (automatic)
+     Every edit you make is applied to the working copy in the "data" folder.
+     A warning is shown before each change to the working copy.
+
+  2. Save back to the original file
+     Click "Save to original file" (or press Ctrl+S) to write the working copy
+     back to its original location.
+
+     IMPORTANT: before writing back, the app creates a timestamped backup of
+     the original file first. Your original workbook is therefore safe even if
+     something goes wrong.
+
+     Close the Excel workbook in Microsoft Excel before doing this.
+
+
+================================================================================
+  9. LANGUAGE
+================================================================================
+
+The interface is available in:
+
+      * English
+      * French
+      * Arabic
+
+Change the language from the Language / Settings section of the app. The choice
+applies immediately to the interface labels and is remembered for next time.
+Language text is stored in  translations.json  next to the application.
+
+
+================================================================================
+ 10. WHERE YOUR DATA IS STORED
+================================================================================
+
+The working copy of the workbook, the app config and the dispatch templates
+live next to the app:
+
+      <Install folder>\data\<working workbook>.xlsx
+      <Install folder>\data\config.json
+      <Install folder>\data\dispatch_templates\<template>.json and .txt
+      <Install folder>\data\dispatch_exports\<receipt>.xlsx  (copies of exported dispatch files)
+
+Application data lives in your user profile:
+
+      %APPDATA%\TLSInventoryManager\dispatch_history.json
+      %APPDATA%\TLSInventoryManager\Backups\   (timestamped backups)
+
+Backups are also created in the "Backups" folder before an edited workbook is
+saved.
+
+Backup advice:
+
+  * Keep the dispatch_history.json file and the PDF receipts together with your
+    operational backups.
+  * To move everything to another PC, copy the whole
+    %APPDATA%\TLSInventoryManager  folder and your workbook files.
+
+
+================================================================================
+ 11. RUNNING FROM SOURCE  (FOR DEVELOPERS)
+================================================================================
+
+If you want to run the application directly from its Python source instead of
+using the installer:
+
+  1. Install Python 3.11 or newer (64-bit) from
+     https://www.python.org/downloads/windows/
+
+  2. During installation, tick "Add python.exe to PATH".
+
+  3. Put the inventory Excel workbook in the same folder as
+     tls_inventory_manager.py  (optional - otherwise browse for it in the app).
+
+  4. Open a Command Prompt in the project folder and install the dependencies:
+
+         py -m pip install -r requirements.txt
+
+  5. Start the application:
+
+         py tls_inventory_manager.py
+
+
+================================================================================
+ 12. REBUILDING THE INSTALLER  (FOR DEVELOPERS)
+================================================================================
+
+The build is a two-step process driven by one script.
+
+Prerequisites:
+
+  * Python 3.11+ and the packages in requirements.txt
+  * PyInstaller     (installed with the requirements or via pip)
+  * Inno Setup 6    - install with:
+        winget install -e --id JRSoftware.InnoSetup
+
+Build with a single command from the project folder:
+
+      powershell -ExecutionPolicy Bypass -File .\build_installer.ps1
+
+What the script does:
+
+  Step 1  Packages the Python runtime, all libraries, the logo and the
+          translations into a standalone payload using PyInstaller
+          (TLSInventoryManager.spec).
+
+          Output:  dist\TLSInventoryManager\TLSInventoryManager.exe
+                   (plus the _internal\ folder)
+
+  Step 2  Compiles the standalone installer with Inno Setup
+          (TLSInventoryManager.iss), using the payload from step 1.
+
+          Output:  installer\TLSInventoryManager_Setup.exe
+
+The resulting setup file is self-contained: end users do not need Python.
+
+
+================================================================================
+ 13. UNINSTALLING
+================================================================================
+
+To remove the application:
+
+  1. Open "Settings" > "Apps" > "Installed apps" (or "Add or remove programs").
+  2. Find "TLS Inventory Manager" and choose "Uninstall".
+  3. Follow the uninstall wizard.
+
+Notes:
+
+  * Your user data is PRESERVED by design. The folder
+    %APPDATA%\TLSInventoryManager  (dispatch history and backups) is NOT
+    deleted automatically, so you do not lose your records.
+  * If you want a complete cleanup, delete
+    %APPDATA%\TLSInventoryManager  manually after uninstalling.
+  * The working copies in the install-folder "data" directory are removed with
+    the application folder.
+
+
+================================================================================
+ 14. TROUBLESHOOTING
+================================================================================
+
+The application does not start
+  * Wait a few seconds on first launch - it unpacks/loads libraries.
+  * Try running TLSInventoryManager.exe directly from the install folder.
+
+Windows shows a SmartScreen / publisher warning
+  * This is normal for a file that is not code-signed. Choose
+    "More info" then "Run anyway".
+
+"An error occurred" when saving
+  * Make sure the workbook is CLOSED in Microsoft Excel.
+  * Check that you have permission to write to the original file location.
+
+The app does not remember my workbook
+  * Make sure  data\config.json  exists next to the application and is not
+    read-only.
+
+A generated dispatch document looks different from expected
+  * The layout is defined by the dispatch template selected on the Dispatch
+    tab. Edit the template in the Templates tab (title, header/footer lines,
+    signature cells, metadata fields, table columns) and generate again.
+  * Templates are stored in <Install folder>\data\dispatch_templates. Both the
+    .json configuration file and the matching .txt text file must be present.
+
+Language did not change
+  * Re-open the app after switching language, or re-select the language in the
+    Settings section.
+
+
+================================================================================
+ 15. QUICK REFERENCE
+================================================================================
+
+Installer file .............. TLSInventoryManager_Setup.exe
+Application file ............ TLSInventoryManager.exe
+Default install folder ...... %LOCALAPPDATA%\Programs\TLS Inventory Manager
+Working data folder ......... <Install folder>\data
+App config .................. <Install folder>\data\config.json
+User data folder ............ %APPDATA%\TLSInventoryManager
+Dispatch history ............ %APPDATA%\TLSInventoryManager\dispatch_history.json
+Backups ..................... %APPDATA%\TLSInventoryManager\Backups
+Languages ................... English / French / Arabic
+Rebuild (one command) ....... powershell -ExecutionPolicy Bypass -File .\build_installer.ps1
+Run from source ............. py tls_inventory_manager.py
+
+================================================================================
+  End of guide  -  TLS Inventory Manager v1.0.0
+================================================================================
+
+
+
+if there's any question/problem pls fell free to provide ur reporting on the matter in my  github :
+    https://github.com/Enamya1
