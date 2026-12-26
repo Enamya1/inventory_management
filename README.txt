@@ -3,8 +3,28 @@ TLS INVENTORY MANAGER
 
 FILES
 -----
-tls_inventory_manager.py  Main Windows desktop application
-requirements.txt           Python packages needed for development/building
+tls_inventory_manager.py    Main Windows desktop application
+translations.json           UI text for English / French / Arabic
+requirements.txt            Python packages needed for development/building
+TLSInventoryManager.spec    PyInstaller build spec
+TLSInventoryManager.iss     Inno Setup script for the Windows installer
+build_installer.ps1         One-command build (payload + setup)
+product-management.ico/.png Application icon and logo
+README.txt                  This file (developer / packaging guide)
+USER_GUIDE.txt              End-user manual
+
+DOWNLOAD AND INSTALL (END USERS)
+--------------------------------
+1. Open the Releases page of this repository:
+      https://github.com/<YOUR-USERNAME>/<YOUR-REPO>/releases/latest
+2. Under "Assets", download:  TLSInventoryManager_Setup.exe
+3. Double-click it and follow the wizard. Windows only; no Python or other
+   software is required.
+4. On first launch the app asks you to select your Excel inventory workbook and
+   copies it into its own local "data" folder.
+
+The setup file is published as a GitHub Release asset rather than stored in the
+source tree, because it is larger than GitHub's 100 MB per-file limit.
 
 FEATURES
 --------
@@ -105,6 +125,25 @@ Result:
 Share that single setup EXE. End users double-click it, choose a folder, and the
 app runs with no Python required; they select their own Excel workbook on first
 launch.
+
+PUBLISH A GITHUB RELEASE (INSTALLATION LINK)
+--------------------------------------------
+The setup EXE is distributed through GitHub Releases (it exceeds the 100 MB
+per-file limit for the source tree, so it is NOT committed to the repository).
+
+1. Push the code first (see the repository instructions).
+2. On GitHub, open your repository, click "Releases" -> "Draft a new release".
+3. "Choose a tag" -> type a version, e.g. v1.0.0 -> "Create new tag".
+4. Title: e.g. "TLS Inventory Manager v1.0.0".
+5. Drag installer\TLSInventoryManager_Setup.exe into the "Attach binaries" box.
+6. Click "Publish release".
+7. The permanent installation link is then:
+      https://github.com/<YOUR-USERNAME>/<YOUR-REPO>/releases/latest
+
+Command-line equivalent (if the GitHub CLI "gh" is installed):
+      git tag v1.0.0
+      git push origin v1.0.0
+      gh release create v1.0.0 "installer\TLSInventoryManager_Setup.exe" --title "TLS Inventory Manager v1.0.0"
 
 TEST BEFORE SHARING
 -------------------
