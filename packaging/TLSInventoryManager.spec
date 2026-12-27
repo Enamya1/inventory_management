@@ -5,21 +5,27 @@ Bundles the Python interpreter and every dependency (openpyxl, reportlab,
 matplotlib, tkinter) so the installed application needs no separate Python
 installation on the target PC.
 
+The spec lives in ``packaging/`` and locates the rest of the project relative to
+itself, so it can be invoked from any working directory.
+
 Build with:
-    py -m PyInstaller --noconfirm --clean TLSInventoryManager.spec
+    py -m PyInstaller --noconfirm --clean packaging/TLSInventoryManager.spec
 
 Produces a one-folder build at:
     dist/TLSInventoryManager/TLSInventoryManager.exe
 """
 from pathlib import Path
 
-PROJECT_DIR = Path(SPECPATH).resolve()
+# ``SPECPATH`` is the folder that contains this spec file (``packaging``).
+PROJECT_DIR = Path(SPECPATH).resolve().parent
+SOURCE_DIR = PROJECT_DIR / "src"
+RESOURCES_DIR = PROJECT_DIR / "resources"
 
-# Files shipped alongside the executable. ``translations.json`` is read at runtime
-# through tls_inventory_manager.resource_path(); the logo PNG is loaded through it too.
+# Resource files shipped alongside the executable. They are placed in a
+# ``resources`` sub-folder in the bundle, matching ``resource_path()`` in the app.
 datas = [
-    (str(PROJECT_DIR / "translations.json"), "."),
-    (str(PROJECT_DIR / "product-management.png"), "."),
+    (str(RESOURCES_DIR / "translations.json"), "resources"),
+    (str(RESOURCES_DIR / "product-management.png"), "resources"),
 ]
 
 # matplotlib's Tk backend is imported lazily, so tell PyInstaller to bundle it.
@@ -29,8 +35,8 @@ hiddenimports = [
 ]
 
 a = Analysis(
-    [str(PROJECT_DIR / "tls_inventory_manager.py")],
-    pathex=[str(PROJECT_DIR)],
+    [str(SOURCE_DIR / "tls_inventory_manager.py")],
+    pathex=[str(SOURCE_DIR)],
     binaries=[],
     datas=datas,
     hiddenimports=hiddenimports,
@@ -49,7 +55,7 @@ exe = EXE(
     [],
     exclude_binaries=True,
     name="TLSInventoryManager",
-    icon=str(PROJECT_DIR / "product-management.ico"),
+    icon=str(RESOURCES_DIR / "product-management.ico"),
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

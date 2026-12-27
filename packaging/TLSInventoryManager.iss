@@ -1,9 +1,13 @@
 ; ---------------------------------------------------------------------------
 ;  Inno Setup script for the TLS Inventory Manager.
 ;
+;  The script lives in packaging/, so all relative paths refer to the project
+;  root with a ".." prefix; Inno Setup resolves relative paths against the
+;  folder that contains this .iss file.
+;
 ;  Build order:
-;    1) py -m PyInstaller --noconfirm --clean TLSInventoryManager.spec
-;    2) ISCC.exe TLSInventoryManager.iss
+;    1) py -m PyInstaller --noconfirm --clean packaging\TLSInventoryManager.spec
+;    2) ISCC.exe packaging\TLSInventoryManager.iss
 ;
 ;  The resulting installer (installer\TLSInventoryManager_Setup.exe) bundles the
 ;  whole Python runtime and every dependency, so the target PC needs nothing else.
@@ -13,7 +17,8 @@
 #define MyAppVersion "1.0.0"
 #define MyAppPublisher "TLS"
 #define MyAppExeName "TLSInventoryManager.exe"
-#define MyPayloadDir "dist\TLSInventoryManager"
+#define MyPayloadDir "..\dist\TLSInventoryManager"
+#define MyIcon "..\resources\product-management.ico"
 
 [Setup]
 ; AppId must not change between versions or upgrades install side by side.
@@ -28,7 +33,7 @@ DefaultGroupName={#MyAppName}
 DisableDirPage=no
 DisableProgramGroupPage=yes
 AllowNoIcons=yes
-OutputDir=installer
+OutputDir=..\installer
 OutputBaseFilename=TLSInventoryManager_Setup
 Compression=lzma2
 SolidCompression=yes
@@ -39,7 +44,7 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 ; Icon shown in Add/Remove Programs and on the setup program itself.
-SetupIconFile=product-management.ico
+SetupIconFile={#MyIcon}
 UninstallDisplayIcon={app}\{#MyAppExeName}
 
 [Languages]
@@ -54,7 +59,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Source: "{#MyPayloadDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; --- Application icon, placed next to the executable so shortcuts and the
 ;     taskbar/Explorer always show the custom TLS icon. ------------------------
-Source: "product-management.ico"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#MyIcon}"; DestDir: "{app}"; Flags: ignoreversion
 ; NOTE: the Excel workbooks are NOT shipped with the installer. The user selects
 ; them on first launch and the app copies them into {app}\data itself.
 

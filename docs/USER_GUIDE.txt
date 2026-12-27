@@ -201,9 +201,11 @@ Inside the folder you chose, the installer creates:
 
   <Install folder>\
       TLSInventoryManager.exe        Main application
-      product-management.png        Application logo
-      translations.json             UI languages (English / French / Arabic)
+      product-management.ico        Application icon
       _internal\                    Bundled Python runtime and libraries
+          resources\
+              product-management.png    Application logo
+              translations.json         UI languages (English / French / Arabic)
       data\                         Holds the working copy, config.json and the
                                     dispatch_templates folder once you use the app
 
@@ -313,7 +315,8 @@ The interface is available in:
 
 Change the language from the Language / Settings section of the app. The choice
 applies immediately to the interface labels and is remembered for next time.
-Language text is stored in  translations.json  next to the application.
+Language text is stored in  resources\translations.json  inside the application
+folder.
 
 
 ================================================================================
@@ -356,8 +359,9 @@ using the installer:
 
   2. During installation, tick "Add python.exe to PATH".
 
-  3. Put the inventory Excel workbook in the same folder as
-     tls_inventory_manager.py  (optional - otherwise browse for it in the app).
+  3. Put the inventory Excel workbook in the project root folder - the folder
+     that contains requirements.txt and the src folder (optional - otherwise
+     browse for it in the app).
 
   4. Open a Command Prompt in the project folder and install the dependencies:
 
@@ -365,7 +369,7 @@ using the installer:
 
   5. Start the application:
 
-         py tls_inventory_manager.py
+         py src\tls_inventory_manager.py
 
 
 ================================================================================
@@ -383,19 +387,19 @@ Prerequisites:
 
 Build with a single command from the project folder:
 
-      powershell -ExecutionPolicy Bypass -File .\build_installer.ps1
+      powershell -ExecutionPolicy Bypass -File .\packaging\build_installer.ps1
 
 What the script does:
 
   Step 1  Packages the Python runtime, all libraries, the logo and the
           translations into a standalone payload using PyInstaller
-          (TLSInventoryManager.spec).
+          (packaging\TLSInventoryManager.spec).
 
           Output:  dist\TLSInventoryManager\TLSInventoryManager.exe
                    (plus the _internal\ folder)
 
   Step 2  Compiles the standalone installer with Inno Setup
-          (TLSInventoryManager.iss), using the payload from step 1.
+          (packaging\TLSInventoryManager.iss), using the payload from step 1.
 
           Output:  installer\TLSInventoryManager_Setup.exe
 
@@ -468,8 +472,8 @@ User data folder ............ %APPDATA%\TLSInventoryManager
 Dispatch history ............ %APPDATA%\TLSInventoryManager\dispatch_history.json
 Backups ..................... %APPDATA%\TLSInventoryManager\Backups
 Languages ................... English / French / Arabic
-Rebuild (one command) ....... powershell -ExecutionPolicy Bypass -File .\build_installer.ps1
-Run from source ............. py tls_inventory_manager.py
+Rebuild (one command) ....... powershell -ExecutionPolicy Bypass -File .\packaging\build_installer.ps1
+Run from source ............. py src\tls_inventory_manager.py
 
 ================================================================================
   End of guide  -  TLS Inventory Manager v1.0.0

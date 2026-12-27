@@ -51,26 +51,28 @@ def app_base_dir() -> Path:
     """Folder that holds the application files.
 
     When packaged with PyInstaller the files live next to the executable; when run
-    from source they live next to this script. This keeps an installed copy fully
-    self-contained regardless of where the user chose to install it.
+    from source the code lives in ``src/``, so the project root is one level up.
+    This keeps an installed copy fully self-contained regardless of where the user
+    chose to install it.
     """
     if getattr(sys, "frozen", False):
         return Path(sys.executable).resolve().parent
-    return Path(__file__).resolve().parent
+    return Path(__file__).resolve().parent.parent
 
 
 def resource_path(name: str) -> Path:
-    """Locate a bundled resource, both in source runs and inside a PyInstaller bundle.
+    """Locate a bundled resource in the ``resources`` folder.
 
-    PyInstaller (one-folder mode) unpacks data files into ``sys._MEIPASS`` (the
-    ``_internal`` folder), so check there first and fall back to the app folder.
+    PyInstaller (one-folder mode) unpacks the ``resources`` folder into
+    ``sys._MEIPASS`` (the ``_internal`` folder), so check there first and fall back
+    to the project ``resources`` folder for source runs.
     """
     base = getattr(sys, "_MEIPASS", None)
     if base:
-        candidate = Path(base) / name
+        candidate = Path(base) / "resources" / name
         if candidate.exists():
             return candidate
-    return app_base_dir() / name
+    return app_base_dir() / "resources" / name
 
 
 def load_logo(subsample: int = 1) -> "tk.PhotoImage | None":

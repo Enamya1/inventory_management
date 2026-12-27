@@ -2,25 +2,28 @@
 #  One-command build for the TLS Inventory Manager Windows setup.
 #
 #  Steps:
-#    1) Build the application payload with PyInstaller (TLSInventoryManager.spec)
-#    2) Compile the standalone setup with Inno Setup (TLSInventoryManager.iss)
+#    1) Build the application payload with PyInstaller (packaging/TLSInventoryManager.spec)
+#    2) Compile the standalone setup with Inno Setup  (packaging/TLSInventoryManager.iss)
 #
-#  Usage:
-#      powershell -ExecutionPolicy Bypass -File .\build_installer.ps1
+#  Usage (run from anywhere):
+#      powershell -ExecutionPolicy Bypass -File .\packaging\build_installer.ps1
 #
 #  Requirements:
 #    - Python 3.11+ with the packages in requirements.txt (py -m pip install -r requirements.txt)
 #    - Inno Setup 6 (https://jrsoftware.org/isdl.php)
 #
-#  Output:
+#  Output (in the project root):
 #      dist\TLSInventoryManager\TLSInventoryManager.exe   (application payload)
 #      installer\TLSInventoryManager_Setup.exe            (share this file)
 # ---------------------------------------------------------------------------
 $ErrorActionPreference = "Stop"
-Set-Location -Path $PSScriptRoot
+
+# Run from the project root so dist\ and build\ land in the expected place.
+$ProjectRoot = Split-Path -Parent $PSScriptRoot
+Set-Location -Path $ProjectRoot
 
 Write-Host "==> Building application payload with PyInstaller..." -ForegroundColor Cyan
-py -m PyInstaller --noconfirm --clean TLSInventoryManager.spec
+py -m PyInstaller --noconfirm --clean "packaging\TLSInventoryManager.spec"
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller build failed (exit $LASTEXITCODE)." }
 
 # Locate ISCC.exe (the Inno Setup compiler).
@@ -36,7 +39,7 @@ if (-not $iscc) {
 }
 
 Write-Host "==> Compiling setup with Inno Setup: $iscc" -ForegroundColor Cyan
-& $iscc "TLSInventoryManager.iss"
+& $iscc "packaging\TLSInventoryManager.iss"
 if ($LASTEXITCODE -ne 0) { throw "Inno Setup compile failed (exit $LASTEXITCODE)." }
 
 Write-Host "==> Done. Setup written to: installer\TLSInventoryManager_Setup.exe" -ForegroundColor Green
