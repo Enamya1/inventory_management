@@ -1,6 +1,6 @@
 # TLS Inventory Manager — v1.0.0
 
-Release date: 2026-12-27
+**Release date:** 2026-12-27
 
 The first public release of the **TLS Inventory Manager** — a Windows desktop
 application for managing TLS equipment inventory and producing dispatch receipts
@@ -8,18 +8,18 @@ application for managing TLS equipment inventory and producing dispatch receipts
 
 ---
 
-Highlights
+## Highlights
 
-- Inventory management — import an Excel workbook, then add, edit, search,
+- **Inventory management** — import an Excel workbook, then add, edit, search,
   filter and delete equipment; every save creates a timestamped backup first.
-- Dispatch receipts — build reusable document templates and generate Excel
+- **Dispatch receipts** — build reusable document templates and generate Excel
   and PDF receipts from live inventory data.
-- Three shipped templates — ready-made French, English and Arabic base
+- **Three shipped templates** — ready-made French, English and Arabic base
   templates.
-- Smart equipment search — a unified search box with a criteria selector
+- **Smart equipment search** — a unified search box with a criteria selector
   (marque, category type, placement) and partial-match suggestions.
-- Save / Excel / PDF / Print — four actions on every dispatch, with a
-  backup copy of each export kept in the data folder.
+- **Save / Excel / PDF / Print** — four actions on every dispatch, with a backup
+  copy of each export kept in the data folder.
 - **Multilingual UI** — English, French and Arabic, switchable at runtime.
 - **No Python required** — the installer bundles the full Python runtime.
 
