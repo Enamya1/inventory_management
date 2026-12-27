@@ -1,6 +1,6 @@
 # TLS Inventory Manager — v1.0.0
 
-**Release date:** 2026-12-27
+Release date: 2026-12-27
 
 The first public release of the **TLS Inventory Manager** — a Windows desktop
 application for managing TLS equipment inventory and producing dispatch receipts
@@ -8,17 +8,17 @@ application for managing TLS equipment inventory and producing dispatch receipts
 
 ---
 
-## Highlights
+Highlights
 
-- **Inventory management** — import an Excel workbook, then add, edit, search,
+- Inventory management — import an Excel workbook, then add, edit, search,
   filter and delete equipment; every save creates a timestamped backup first.
-- **Dispatch receipts** — build reusable document templates and generate Excel
+- Dispatch receipts — build reusable document templates and generate Excel
   and PDF receipts from live inventory data.
-- **Three shipped templates** — ready-made French, English and Arabic base
+- Three shipped templates — ready-made French, English and Arabic base
   templates.
-- **Smart equipment search** — a unified search box with a criteria selector
+- Smart equipment search — a unified search box with a criteria selector
   (marque, category type, placement) and partial-match suggestions.
-- **Save / Excel / PDF / Print** — four actions on every dispatch, with a
+- Save / Excel / PDF / Print — four actions on every dispatch, with a
   backup copy of each export kept in the data folder.
 - **Multilingual UI** — English, French and Arabic, switchable at runtime.
 - **No Python required** — the installer bundles the full Python runtime.
@@ -49,11 +49,17 @@ Permanent link:
 
 ## Notes
 
-- The Excel workbook is **not** included — select your own on first launch.
-- Your data stays local: the working copy lives in the app's `data` folder, and
-  dispatch history and backups in `%APPDATA%\TLSInventoryManager`.
-- The setup file is hosted here as a Release asset because it exceeds GitHub's
-  100 MB per-file limit for the source tree.
+- **Inventory workbook.** The installer does not include an inventory workbook.
+  On first launch, select your own Excel file; the application copies it into its
+  local `data` folder and applies all subsequent edits to that working copy.
+
+- **Data storage.** The application operates entirely on local files. The working
+  copy of the workbook is stored in the application's `data` folder, while the
+  dispatch history and timestamped backups are stored in
+  `%APPDATA%\TLSInventoryManager`.
+
+- **Distribution.** This installer is published as a Release asset rather than
+  committed to the source tree, because it exceeds GitHub's 100 MB per-file limit.
 
 ---
 
