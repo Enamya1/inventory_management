@@ -1,8 +1,8 @@
-# TLS Inventory Manager — v1.0.0
+# TLS Inventory Manager v1.0.0
 
 **Release date:** 2026-12-27
 
-The first public release of the **TLS Inventory Manager** — a Windows desktop
+The first public release of the **TLS Inventory Manager**, a Windows desktop
 application for managing TLS equipment inventory and producing dispatch receipts
 (bons de sortie) in **French, English and Arabic**.
 
@@ -10,26 +10,26 @@ application for managing TLS equipment inventory and producing dispatch receipts
 
 ## Highlights
 
-- **Inventory management** — import an Excel workbook, then add, edit, search,
+- **Inventory management.** Import an Excel workbook, then add, edit, search,
   filter and delete equipment; every save creates a timestamped backup first.
-- **Dispatch receipts** — build reusable document templates and generate Excel
+- **Dispatch receipts.** Build reusable document templates and generate Excel
   and PDF receipts from live inventory data.
-- **Three shipped templates** — ready-made French, English and Arabic base
+- **Three shipped templates.** Ready-made French, English and Arabic base
   templates.
-- **Smart equipment search** — a unified search box with a criteria selector
+- **Smart equipment search.** A unified search box with a criteria selector
   (marque, category type, placement) and partial-match suggestions.
-- **Save / Excel / PDF / Print** — four actions on every dispatch, with a backup
+- **Save / Excel / PDF / Print.** Four actions on every dispatch, with a backup
   copy of each export kept in the data folder.
-- **Multilingual UI** — English, French and Arabic, switchable at runtime.
-- **No Python required** — the installer bundles the full Python runtime.
+- **Multilingual UI.** English, French and Arabic, switchable at runtime.
+- **No Python required.** The installer bundles the full Python runtime.
 
 ---
 
 ## Download & install
 
 1. Download **`TLSInventoryManager_Setup.exe`** from the **Assets** section below.
-2. Double-click it and follow the wizard — per-user install, no administrator
-   rights required.
+2. Double-click it and follow the wizard (per-user install; no administrator
+   rights are required).
 3. On first launch, select your Excel inventory workbook; the app copies it into
    its own local `data` folder.
 
