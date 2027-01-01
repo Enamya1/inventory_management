@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>3D Inventory Map</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: #0b0f18;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: #e6edf7;
+    -webkit-font-smoothing: antialiased;
+  }
+  #app { position: fixed; inset: 0; }
+  canvas { display: block; }
+
+  #panel {
+    position: fixed; top: 16px; left: 16px; width: 268px;
+    padding: 14px 16px 16px;
+    border-radius: 16px;
+    background: rgba(17, 23, 36, 0.82);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(255,255,255,0.08);
+    box-shadow: 0 18px 50px rgba(0,0,0,0.55);
+    font-size: 13px;
+    z-index: 10;
+    user-select: none;
+  }
+  #panel h1 {
+    margin: 0 0 2px; font-size: 15px; font-weight: 700;
+    letter-spacing: 0.2px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  #panel h1::before {
+    content: ""; width: 9px; height: 9px; border-radius: 3px;
+    background: linear-gradient(135deg, #60a5fa, #22d3ee);
+    box-shadow: 0 0 12px rgba(96,165,250,.9);
+  }
+  .meta { color: #8b9ab5; font-size: 11px; margin-bottom: 12px; line-height: 1.5; }
+
+  .row { display: flex; gap: 8px; margin-bottom: 8px; }
+
+  button, .file span {
+    flex: 1;
+    appearance: none;
+    border: 1px solid rgba(255,255,255,0.10);
+    background: rgba(255,255,255,0.05);
+    color: #cfe0f7;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 8px 6px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: background .16s, border-color .16s, transform .1s, color .16s;
+    text-align: center;
+    white-space: nowrap;
+  }
+  button:hover, .file span:hover { background: rgba(96,165,250,0.18); border-color: rgba(96,165,250,0.45); color: #fff; }
+  button:active, .file span:active { transform: scale(0.97); }
+
+  button.toggle.on {
+    background: linear-gradient(180deg, rgba(96,165,250,0.32), rgba(96,165,250,0.16));
+    border-color: rgba(96,165,250,0.65);
+    color: #ffffff;
+    box-shadow: 0 0 16px rgba(96,165,250,0.22) inset;
+  }
+
+  .file { display: flex; margin-bottom: 10px; }
+  .file input { display: none; }
+
+  .stats {
+    border-top: 1px solid rgba(255,255,255,0.08);
+    padding-top: 10px;
+    margin-top: 4px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 10px;
+    font-size: 11.5px;
+    color: #8b9ab5;
+  }
+  .stats b { color: #dbe8ff; font-weight: 700; display: block; font-size: 14px; }
+
+  #tooltip {
+    position: fixed;
+    z-index: 20;
+    pointer-events: none;
+    padding: 7px 11px;
+    border-radius: 9px;
+    background: rgba(10, 15, 25, 0.92);
+    border: 1px solid rgba(96,165,250,0.45);
+    box-shadow: 0 8px 26px rgba(0,0,0,0.55);
+    font-size: 12px;
+    color: #dbe8ff;
+    white-space: nowrap;
+    opacity: 0;
+    transform: translate(-50%, -140%);
+    transition: opacity .12s;
+  }
+  #tooltip .t-sub { color: #7f92b0; font-size: 10.5px; margin-top: 2px; }
+
+  #hint {
+    position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+    font-size: 11.5px; color: #5f7191; letter-spacing: .3px;
+    background: rgba(17,23,36,.6); padding: 6px 14px; border-radius: 20px;
+    border: 1px solid rgba(255,255,255,.06);
+    z-index: 10; pointer-events: none;
+  }
+
+  @media (max-width: 620px) {
+    #panel { width: calc(100% - 32px); }
+  }
+</style>
+</head>
+<body>
+
+<div id="app"></div>
+
+<div id="panel">
+  <h1>3D Inventory Map</h1>
+  <div class="meta" id="meta">loading…</div>
+
+  <div class="row">
+    <button id="btnReset">Reset view</button>
+    <button id="btnTop">Top view</button>
+  </div>
+
+  <div class="row">
+    <button id="btnGrid" class="toggle on">Grid</button>
+    <button id="btnLabels" class="toggle on">Labels</button>
+  </div>
+
+  <label class="file">
+    <input type="file" id="fileInput" accept=".json,application/json">
+    <span>Load JSON file…</span>
+  </label>
+
+  <div class="stats" id="stats"></div>
+</div>
+
+<div id="tooltip"></div>
+<div id="hint">Drag to orbit · Scroll to zoom · Right-drag to pan</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+/* ------------------------------------------------------------------ */
+/*  Default map data (edit here or load a .json file)                  */
+/* ------------------------------------------------------------------ */
+const DEFAULT_MAP = {
+  "version": 3,
+  "meta": {
+    "name": "Inventory Map",
+    "units": "m",
+    "up_axis": "Y",
+    "savedAt": "2027-01-01T20:17:09.798Z"
+  },
+  "grid": { "cell": 0.5, "cols": 60, "rows": 40 },
+  "shelves": [
+    {
+      "id": "s-xuya07", "name": "Shelf 1",
+      "x": 3, "y": 0, "z": 2.5,
+      "w": 2.4, "h": 1.8, "d": 1,
+      "rotation": 0, "color": "#3b82f6",
+      "levels": [
+        { "name": "Level 1", "slots": 4 },
+        { "name": "Level 2", "slots": 4 },
+        { "name": "Level 3", "slots": 4 },
+        { "name": "Level 4", "slots": 4 }
+      ]
+    },
+    {
+      "id": "s-kx045f", "name": "Shelf 2",
+      "x": 6.5, "y": 0, "z": 2.5,
+      "w": 2.4, "h": 1.8, "d": 1,
+      "rotation": 0, "color": "#3b82f6",
+      "levels": [
+        { "name": "Level 1", "slots": 4 },
+        { "name": "Level 2", "slots": 4 },
+        { "name": "Level 3", "slots": 4 },
+        { "name": "Level 4", "slots": 4 }
+      ]
+    }
+  ],
+  "items": []
+};
+
+/* ------------------------------------------------------------------ */
+/*  Helpers                                                            */
+/* ------------------------------------------------------------------ */
+const num = (v, d) => (typeof v === 'number' && isFinite(v)) ? v : d;
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function disposeObject(obj) {
+  obj.traverse(o => {
+    if (o.geometry) o.geometry.dispose();
+    const mats = Array.isArray(o.material) ? o.material : (o.material ? [o.material] : []);
+    for (const m of mats) {
+      if (m.map) m.map.dispose();
+      m.dispose();
+    }
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/*  Renderer / Scene / Camera                                          */
+/* ------------------------------------------------------------------ */
+const app = document.getElementById('app');
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+app.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b0f18);
+scene.fog = new THREE.Fog(0x0b0f18, 55, 190);
+
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.05, 2000);
+camera.position.set(20, 18, 24);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.075;
+controls.maxPolarAngle = Math.PI * 0.495;
+controls.minDistance = 1.2;
+controls.maxDistance = 300;
+controls.screenSpacePanning = false;
+
+/* ------------------------------------------------------------------ */
+/*  Lights                                                             */
+/* ------------------------------------------------------------------ */
+scene.add(new THREE.HemisphereLight(0xa9c8ff, 0x141a26, 1.1));
+
+const sun = new THREE.DirectionalLight(0xffffff, 2.4);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.bias = -0.0006;
+sun.shadow.normalBias = 0.02;
+scene.add(sun);
+scene.add(sun.target);
+
+const fill = new THREE.DirectionalLight(0x6f9dff, 0.75);
+fill.position.set(-14, 12, -16);
+scene.add(fill);
+
+const rim = new THREE.DirectionalLight(0xffd7a0, 0.35);
+rim.position.set(10, 6, -18);
+scene.add(rim);
+
+/* ------------------------------------------------------------------ */
+/*  State                                                              */
+/* ------------------------------------------------------------------ */
+const mapRoot = new THREE.Group();
+scene.add(mapRoot);
+
+const state = { gridVisible: true, labelsVisible: true };
+let labelSprites = [];
+let gridGroup = null;
+let worldBounds = { w: 30, d: 20, cols: 60, rows: 40, cell: 0.5 };
+let currentData = null;
+
+/* ------------------------------------------------------------------ */
+/*  Label sprite                                                       */
+/* ------------------------------------------------------------------ */
+function makeLabel(text, opts = {}) {
+  const fontSize = 64;
+  const padX = 30, padY = 20;
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  const font = `700 ${fontSize}px ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+  ctx.font = font;
+  const textW = Math.ceil(ctx.measureText(text).width);
+
+  canvas.width = Math.max(8, textW + padX * 2);
+  canvas.height = fontSize + padY * 2;
+
+  const c = canvas.getContext('2d');
+  c.font = font;
+
+  const r = canvas.height / 2;
+  c.fillStyle = 'rgba(9,13,22,0.80)';
+  roundRect(c, 2, 2, canvas.width - 4, canvas.height - 4, r);
+  c.fill();
+
+  c.strokeStyle = opts.border || 'rgba(110,165,255,0.62)';
+  c.lineWidth = 4;
+  roundRect(c, 2, 2, canvas.width - 4, canvas.height - 4, r);
+  c.stroke();
+
+  c.fillStyle = opts.color || '#e8f0ff';
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.fillText(text, canvas.width / 2, canvas.height / 2 + 3);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: tex, transparent: true, depthWrite: false, depthTest: true
+  }));
+
+  const h = opts.height || 0.42;
+  sprite.scale.set(h * (canvas.width / canvas.height), h, 1);
+  return sprite;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Grid                                                               */
+/* ------------------------------------------------------------------ */
+function buildGrid(cols, rows, cell) {
+  const w = cols * cell, d = rows * cell;
+  const minor = [], major = [];
+  const MAJ = 5;
+
+  for (let i = 0; i <= cols; i++) {
+    const x = i * cell;
+    const arr = (i % MAJ === 0) ? major : minor;
+    arr.push(x, 0, 0, x, 0, d);
+  }
+  for (let j = 0; j <= rows; j++) {
+    const z = j * cell;
+    const arr = (j % MAJ === 0) ? major : minor;
+    arr.push(0, 0, z, w, 0, z);
+  }
+
+  const group = new THREE.Group();
+  group.position.y = 0.006;
+
+  const makeLines = (pts, color, opacity) => {
+    if (!pts.length) return null;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    const mat = new THREE.LineBasicMaterial({
+      color, transparent: true, opacity, depthWrite: false, fog: true
+    });
+    return new THREE.LineSegments(geo, mat);
+  };
+
+  const minorLines = makeLines(minor, 0xffffff, 0.55);
+  // (placeholder replaced below)
+  group.clear();
+
+  const a = makeLines(minor, 0x24304a, 0.65);
+  const b = makeLines(major, 0x3d5480, 0.9);
+  if (a) group.add(a);
+  if (b) group.add(b);
+
+  return group;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Shelf builder                                                      */
+/* ------------------------------------------------------------------ */
+function buildShelf(shelf) {
+  const g = new THREE.Group();
+  g.position.set(num(shelf.x, 0), num(shelf.y, 0), num(shelf.z, 0));
+  g.rotation.y = THREE.MathUtils.degToRad(num(shelf.rotation, 0));
+
+  const W = num(shelf.w, 2);
+  const H = num(shelf.h, 1.8);
+  const D = num(shelf.d, 1);
+
+  const levels = (Array.isArray(shelf.levels) && shelf.levels.length)
+    ? shelf.levels
+    : [{ name: 'Level 1', slots: 4 }];
+  const n = levels.length;
+
+  const base = new THREE.Color(shelf.color || '#3b82f6');
+
+  const frameMat = new THREE.MeshStandardMaterial({
+    color: base, roughness: 0.42, metalness: 0.42, envMapIntensity: 0.8
+  });
+  const boardMat = new THREE.MeshStandardMaterial({
+    color: base.clone().multiplyScalar(0.42).lerp(new THREE.Color(0x121a28), 0.35),
+    roughness: 0.88, metalness: 0.08
+  });
+  const backMat = new THREE.MeshStandardMaterial({
+    color: base.clone().multiplyScalar(0.20).lerp(new THREE.Color(0x0d1420), 0.5),
+    roughness: 0.95, metalness: 0.0,
+    transparent: true, opacity: 0.55, side: THREE.DoubleSide
+  });
+
+  const p = 0.07;   // post thickness
+  const bt = 0.05;  // board thickness
+
+  /* --- 4 vertical posts --- */
+  const postGeo = new THREE.BoxGeometry(p, H, p);
+  const corners = [
+    [-W / 2 + p / 2, -D / 2 + p / 2],
+    [ W / 2 - p / 2, -D / 2 + p / 2],
+    [-W / 2 + p / 2,  D / 2 - p / 2],
+    [ W / 2 - p / 2,  D / 2 - p / 2]
+  ];
+  for (const [cx, cz] of corners) {
+    const post = new THREE.Mesh(postGeo, frameMat);
+    post.position.set(cx, H / 2, cz);
+    post.castShadow = true;
+    post.receiveShadow = true;
+    post.userData.info = {
+      title: shelf.name || shelf.id || 'Shelf',
+      sub: `${W.toFixed(2)} × ${H.toFixed(2)} × ${D.toFixed(2)} m · ${n} levels`
+    };
+    g.add(post);
+  }
+
+  /* --- Level boards --- */
+  const boardGeo = new THREE.BoxGeometry(W, bt, D);
+  const levelHeights = [];
+  for (let i = 0; i < n; i++) {
+    const y = (i / n) * H;
+    levelHeights.push(y);
+    const board = new THREE.Mesh(boardGeo, boardMat);
+    board.position.set(0, y + bt / 2, 0);
+    board.castShadow = true;
+    board.receiveShadow = true;
+    board.userData.info = {
+      title: `${shelf.name || shelf.id} — ${levels[i].name || 'Level ' + (i + 1)}`,
+      sub: `${num(levels[i].slots, 4)} slots`
+    };
+    g.add(board);
+  }
+
+  /* --- Top board --- */
+  const topBoard = new THREE.Mesh(boardGeo, boardMat);
+  topBoard.position.set(0, H - bt / 2, 0);
+  topBoard.castShadow = true;
+  topBoard.receiveShadow = true;
+  g.add(topBoard);
+
+  /* --- Back panel --- */
+  const back = new THREE.Mesh(
+    new THREE.BoxGeometry(Math.max(0.01, W - 2 * p), Math.max(0.01, H - 2 * bt), 0.02),
+    backMat
+  );
+  back.position.set(0, H / 2, -D / 2 + 0.021);
+  g.add(back);
+
+  /* --- Label --- */
+  const label = makeLabel(shelf.name || shelf.id || 'Shelf');
+  label.position.set(0, H + 0.38, 0);
+  g.add(label);
+  labelSprites.push(label);
+
+  return { group: g, shelf, levels, levelHeights, W, H, D, bt, n };
+}
+
+/* ------------------------------------------------------------------ */
+/*  Item builder                                                       */
+/* ------------------------------------------------------------------ */
+function makeItemMesh(item) {
+  const size = num(item.size, 0.28);
+  const iw = num(item.w, size);
+  const ih = num(item.h, size);
+  const idp = num(item.d, size);
+
+  const col = new THREE.Color(item.color || '#f59e0b');
+  const mat = new THREE.MeshStandardMaterial({
+    color: col,
+    roughness: 0.55,
+    metalness: 0.15,
+    emissive: col.clone().multiplyScalar(0.18),
+    emissiveIntensity: 1
+  });
+
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(iw, ih, idp), mat);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  mesh.userData.info = {
+    title: item.name || item.label || item.id || 'Item',
+    sub: item.sku ? `SKU ${item.sku}` : (item.qty != null ? `Qty ${item.qty}` : '')
+  };
+  mesh.userData.isItem = true;
+  return { mesh, iw, ih, idp };
+}
+
+/* ------------------------------------------------------------------ */
+/*  Map builder                                                        */
+/* ------------------------------------------------------------------ */
+function buildMap(data) {
+  currentData = data;
+
+  disposeObject(mapRoot);
+  mapRoot.clear();
+  labelSprites = [];
+  gridGroup = null;
+
+  const grid = data.grid || {};
+  const cell = num(grid.cell, 0.5);
+  const cols = num(grid.cols, 60);
+  const rows = num(grid.rows, 40);
+  const W = cols * cell;
+  const D = rows * cell;
+  worldBounds = { w: W, d: D, cols, rows, cell };
+
+  /* ---- Ground ---- */
+  const groundMat = new THREE.MeshStandardMaterial({
+    color: 0x101724, roughness: 1, metalness: 0
+  });
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(W + 6, D + 6), groundMat);
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.set(W / 2, -0.012, D / 2);
+  ground.receiveShadow = true;
+  mapRoot.add(ground);
+
+  /* ---- Grid ---- */
+  gridGroup = buildGrid(cols, rows, cell);
+  gridGroup.visible = state.gridVisible;
+  mapRoot.add(gridGroup);
+
+  /* ---- Shelves ---- */
+  const shelves = Array.isArray(data.shelves) ? data.shelves : [];
+  const shelfRefs = new Map();
+
+  for (const sh of shelves) {
+    const ref = buildShelf(sh);
+    shelfRefs.set(sh.id, ref);
+    mapRoot.add(ref.group);
+  }
+
+  /* ---- Items ---- */
+  const items = Array.isArray(data.items) ? data.items : [];
+  let placed = 0;
+
+  for (const it of items) {
+    const ref = it.shelfId ? shelfRefs.get(it.shelfId) : null;
+
+    if (ref) {
+      // resolve level
+      let li = 0;
+      if (typeof it.level === 'number') {
+        li = it.level;
+      } else if (typeof it.level === 'string') {
+        const idx = ref.levels.findIndex(
+          l => String(l.name || '').toLowerCase() === it.level.toLowerCase()
+        );
+        li = idx >= 0 ? idx : 0;
+      }
+      li = Math.max(0, Math.min(ref.levels.length - 1, li));
+
+      const slotCount = Math.max(1, num(ref.levels[li].slots, 4));
+      const slot = Math.max(0, Math.min(slotCount - 1, num(it.slot, 0)));
+
+      const { mesh, ih } = makeItemMesh(it);
+      const slotW = ref.W / slotCount;
+      const lx = -ref.W / 2 + (slot + 0.5) * slotW;
+      const ly = ref.levelHeights[li] + ref.bt + ih / 2;
+
+      mesh.position.set(lx, ly, num(it.z, 0));
+      ref.group.add(mesh);
+      placed++;
+    } else if (it.x != null || it.z != null) {
+      // free-standing item in world coordinates
+      const { mesh, ih } = makeItemMesh(it);
+      mesh.position.set(
+        num(it.x, 0),
+        num(it.y, 0) + ih / 2,
+        num(it.z, 0)
+      );
+      mesh.rotation.y = THREE.MathUtils.degToRad(num(it.rotation, 0));
+      mapRoot.add(mesh);
+      placed++;
+    }
+  }
+
+  /* ---- Lighting fit ---- */
+  const center = new THREE.Vector3(W / 2, 0, D / 2);
+  const spread = Math.max(W, D) * 0.75;
+
+  sun.target.position.copy(center);
+  sun.position.set(center.x + spread * 0.55, spread * 1.5, center.z + spread * 0.8);
+  sun.shadow.camera.left = -spread;
+  sun.shadow.camera.right = spread;
+  sun.shadow.camera.top = spread;
+  sun.shadow.camera.bottom = -spread;
+  sun.shadow.camera.near = 0.5;
+  sun.shadow.camera.far = spread * 5 + 50;
+  sun.shadow.camera.updateProjectionMatrix();
+
+  scene.fog.near = spread * 1.4;
+  scene.fog.far = spread * 6 + 60;
+
+  /* ---- UI ---- */
+  updateUI(data, shelves.length, placed);
+  fitCamera();
+}
+
+/* ------------------------------------------------------------------ */
+/*  Camera fitting                                                     */
+/* ------------------------------------------------------------------ */
+function fitCamera() {
+  const { w, d } = worldBounds;
+  const center = new THREE.Vector3(w / 2, 0, d / 2);
+  const radius = Math.hypot(w, d) / 2;
+  const dist = (radius / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) * 0.92;
+
+  const dir = new THREE.Vector3(-0.55, 0.72, 0.85).normalize();
+  camera.position.copy(center).addScaledVector(dir, dist);
+
+  controls.target.copy(center);
+  controls.update();
+}
+
+function topView() {
+  const { w, d } = worldBounds;
+  const center = new THREE.Vector3(w / 2, 0, d / 2);
+  const radius = Math.hypot(w, d) / 2;
+  const dist = (radius / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) * 0.95;
+
+  camera.position.set(center.x, center.y + dist, center.z + 0.001);
+  controls.target.copy(center);
+  controls.update();
+}
+
+/* ------------------------------------------------------------------ */
+/*  UI                                                                 */
+/* ------------------------------------------------------------------ */
+const metaEl = document.getElementById('meta');
+const statsEl = document.getElementById('stats');
+
+function updateUI(data, shelfCount, itemCount) {
+  const meta = data.meta || {};
+  const g = data.grid || {};
+
+  metaEl.innerHTML =
+    `<b style="color:#cfe0f7">${meta.name || 'Untitled map'}</b><br>` +
+    `units: ${meta.units || 'm'} · up: ${meta.up_axis || 'Y'}` +
+    (meta.savedAt ? `<br>saved: ${new Date(meta.savedAt).toLocaleString()}` : '');
+
+  statsEl.innerHTML =
+    `<div><b>${shelfCount}</b>shelves</div>` +
+    `<div><b>${itemCount}</b>items</div>` +
+    `<div><b>${g.cols || 0}×${g.rows || 0}</b>grid cells</div>` +
+    `<div><b>${((g.cols || 0) * (g.cell || 0.5)).toFixed(1)}×${((g.rows || 0) * (g.cell || 0.5)).toFixed(1)}</b>size (m)</div>`;
+}
+
+document.getElementById('btnReset').addEventListener('click', fitCamera);
+document.getElementById('btnTop').addEventListener('click', topView);
+
+const btnGrid = document.getElementById('btnGrid');
+btnGrid.addEventListener('click', () => {
+  state.gridVisible = !state.gridVisible;
+  btnGrid.classList.toggle('on', state.gridVisible);
+  if (gridGroup) gridGroup.visible = state.gridVisible;
+});
+
+const btnLabels = document.getElementById('btnLabels');
+btnLabels.addEventListener('click', () => {
+  state.labelsVisible = !state.labelsVisible;
+  btnLabels.classList.toggle('on', state.labelsVisible);
+  labelSprites.forEach(s => s.visible = state.labelsVisible);
+});
+
+document.getElementById('fileInput').addEventListener('change', (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(reader.result);
+      buildMap(parsed);
+    } catch (err) {
+      alert('Could not parse JSON:\n' + err.message);
+    }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+});
+
+/* ------------------------------------------------------------------ */
+/*  Hover tooltip                                                      */
+/* ------------------------------------------------------------------ */
+const tooltipEl = document.getElementById('tooltip');
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+let pointerDirty = false;
+let lastEvent = null;
+
+renderer.domElement.addEventListener('pointermove', (e) => {
+  lastEvent = e;
+  pointerDirty = true;
+});
+
+renderer.domElement.addEventListener('pointerleave', () => {
+  tooltipEl.style.opacity = '0';
+  pointerDirty = false;
+});
+
+function updateTooltip() {
+  if (!pointerDirty || !lastEvent) return;
+  pointerDirty = false;
+
+  const rect = renderer.domElement.getBoundingClientRect();
+  pointer.x = ((lastEvent.clientX - rect.left) / rect.width) * 2 - 1;
+  pointer.y = -((lastEvent.clientY - rect.top) / rect.height) * 2 + 1;
+
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObjects(mapRoot.children, true);
+
+  let found = null;
+  for (const h of hits) {
+    if (h.object && h.object.userData && h.object.userData.info) {
+      found = h.object.userData.info;
+      break;
+    }
+  }
+
+  if (found) {
+    tooltipEl.innerHTML =
+      `<div>${escapeHtml(found.title)}</div>` +
+      (found.sub ? `<div class="t-sub">${escapeHtml(found.sub)}</div>` : '');
+    tooltipEl.style.left = lastEvent.clientX + 'px';
+    tooltipEl.style.top = lastEvent.clientY + 'px';
+    tooltipEl.style.opacity = '1';
+  } else {
+    tooltipEl.style.opacity = '0';
+  }
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
+
+/* ------------------------------------------------------------------ */
+/*  Resize + Render loop                                               */
+/* ------------------------------------------------------------------ */
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+function animate() {
+  requestAnimationFrame(animate);
+  controls.update();
+  updateTooltip();
+  renderer.render(scene, camera);
+}
+
+/* ------------------------------------------------------------------ */
+/*  Boot / embed bridge                                                */
+/* ------------------------------------------------------------------ */
+/* Exposed so a host (e.g. the PySide6 application driving this page from a
+   QWebEngineView) can re-render the scene and toggle view options once the
+   page has loaded. */
+window.TLS3DMap = {
+  buildMap,
+  fitCamera,
+  topView,
+  getData: () => currentData,
+  setGridVisible: (v) => {
+    state.gridVisible = !!v;
+    if (gridGroup) gridGroup.visible = state.gridVisible;
+    const b = document.getElementById('btnGrid');
+    if (b) b.classList.toggle('on', state.gridVisible);
+  },
+  setLabelsVisible: (v) => {
+    state.labelsVisible = !!v;
+    labelSprites.forEach(s => s.visible = state.labelsVisible);
+    const b = document.getElementById('btnLabels');
+    if (b) b.classList.toggle('on', state.labelsVisible);
+  },
+};
+
+/* A host may pre-seed the scene by defining window.__TLS_MAP_DATA__ before this
+   module runs; otherwise the built-in default map is rendered. */
+buildMap(window.__TLS_MAP_DATA__ || DEFAULT_MAP);
+animate();
+</script>
+</body>
+</html>

@@ -3,8 +3,8 @@
 A Windows desktop application for managing TLS equipment inventory and producing
 dispatch receipts (bons de sortie) in **French, English and Arabic**.
 
-Built with Python and Tkinter, shipped as a self-contained installer that needs
-no Python installation on the target PC.
+Built with Python and **PySide6 (Qt)**, shipped as a self-contained installer that
+needs no Python installation on the target PC.
 
 [![Platform](https://img.shields.io/badge/platform-Windows-0078D6?logo=windows&logoColor=white)](#)
 [![Python](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)](#)
@@ -133,7 +133,9 @@ gh release create v1.0.0 "installer\TLSInventoryManager_Setup.exe" --title "TLS 
 ```
 sono_inv_managment/
 ├── src/
-│   └── tls_inventory_manager.py      # main application (Tkinter GUI)
+│   ├── tls_inventory_manager.py      # entry point (thin launcher)
+│   ├── core.py                       # business logic (Excel, templates, PDF/i18n)
+│   └── ui.py                         # PySide6 user interface
 ├── resources/
 │   ├── translations.json             # UI text (en / fr / ar)
 │   ├── product-management.ico        # application icon

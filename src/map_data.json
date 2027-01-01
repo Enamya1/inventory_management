@@ -1,0 +1,77 @@
+{
+  "version": 3,
+  "meta": {
+    "name": "Inventory Map",
+    "units": "m",
+    "up_axis": "Y",
+    "savedAt": "2027-01-01T20:17:09.798Z"
+  },
+  "grid": {
+    "cell": 0.5,
+    "cols": 60,
+    "rows": 40
+  },
+  "shelves": [
+    {
+      "id": "s-xuya07",
+      "name": "Shelf 1",
+      "x": 3,
+      "y": 0,
+      "z": 2.5,
+      "w": 2.4,
+      "h": 1.8,
+      "d": 1,
+      "rotation": 0,
+      "color": "#3b82f6",
+      "levels": [
+        {
+          "name": "Level 1",
+          "slots": 4
+        },
+        {
+          "name": "Level 2",
+          "slots": 4
+        },
+        {
+          "name": "Level 3",
+          "slots": 4
+        },
+        {
+          "name": "Level 4",
+          "slots": 4
+        }
+      ]
+    },
+    {
+      "id": "s-kx045f",
+      "name": "Shelf 2",
+      "x": 6.5,
+      "y": 0,
+      "z": 2.5,
+      "w": 2.4,
+      "h": 1.8,
+      "d": 1,
+      "rotation": 0,
+      "color": "#3b82f6",
+      "levels": [
+        {
+          "name": "Level 1",
+          "slots": 4
+        },
+        {
+          "name": "Level 2",
+          "slots": 4
+        },
+        {
+          "name": "Level 3",
+          "slots": 4
+        },
+        {
+          "name": "Level 4",
+          "slots": 4
+        }
+      ]
+    }
+  ],
+  "items": []
+}

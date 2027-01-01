@@ -2,7 +2,7 @@
 """PyInstaller build spec for the TLS Inventory Manager.
 
 Bundles the Python interpreter and every dependency (openpyxl, reportlab,
-matplotlib, tkinter) so the installed application needs no separate Python
+matplotlib, PySide6) so the installed application needs no separate Python
 installation on the target PC.
 
 The spec lives in ``packaging/`` and locates the rest of the project relative to
@@ -26,12 +26,17 @@ RESOURCES_DIR = PROJECT_DIR / "resources"
 datas = [
     (str(RESOURCES_DIR / "translations.json"), "resources"),
     (str(RESOURCES_DIR / "product-management.png"), "resources"),
+    # 3D inventory map: render.html is executed by map_view.py inside a Qt
+    # WebEngine view and map_data.json is the default warehouse layout. Both are
+    # placed at the bundle root, where map_view.py looks for them when frozen.
+    (str(PROJECT_DIR / "test_unit" / "render.html"), "."),
+    (str(SOURCE_DIR / "map_data.json"), "."),
 ]
 
-# matplotlib's Tk backend is imported lazily, so tell PyInstaller to bundle it.
+# matplotlib's Qt backend is imported lazily, so tell PyInstaller to bundle it.
 hiddenimports = [
-    "matplotlib.backends.backend_tkagg",
-    "matplotlib.backends._backend_tk",
+    "matplotlib.backends.backend_qtagg",
+    "matplotlib.backends.backend_qt",
 ]
 
 a = Analysis(
