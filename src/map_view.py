@@ -45,9 +45,9 @@ except Exception:  # pragma: no cover - missing WebEngine build
     _HAS_WEB = False
 
 # Palette shared with the Qt (dark) dashboard so the fallback/status blends in.
-INK = "#E8DFC9"
-MUTED = "#A99F8D"
-ACCENT = "#D9A441"
+INK = "#D0D0D5"
+MUTED = "#8B8B93"
+ACCENT = "#EDEDEF"
 
 HTML_FILE_NAME = "render.html"
 JSON_FILE_NAMES = (
@@ -58,10 +58,10 @@ JSON_FILE_NAMES = (
 
 _FALLBACK_HTML = """<!DOCTYPE html>
 <html><head><meta charset="utf-8"><style>
-  html,body{margin:0;height:100%;background:#171310;color:#A99F8D;
+  html,body{margin:0;height:100%;background:#0B0B0D;color:#8B8B93;
     font-family:ui-sans-serif,system-ui,"Segoe UI",Arial,sans-serif;display:flex;
     align-items:center;justify-content:center;text-align:center}
-  b{color:#E8DFC9;display:block;margin-bottom:6px;font-size:15px}
+  b{color:#F4F4F6;display:block;margin-bottom:6px;font-size:15px}
 </style></head><body><div>
   <b>3D renderer unavailable</b>
   Expected <code>render.html</code> next to map_view.py or in test_unit/.
@@ -179,11 +179,11 @@ class MapView(QWidget):
         reload_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         reload_btn.setEnabled(_HAS_WEB)
         reload_btn.setStyleSheet(
-            "QPushButton { background: #332C21; color: #E8DFC9; "
-            "border: 1px solid #6B5D43; border-radius: 5px; "
+            "QPushButton { background: #1A1A1E; color: #D0D0D5; "
+            "border: 1px solid #33333A; border-radius: 6px; "
             "padding: 4px 12px; font-size: 8pt; }"
-            "QPushButton:hover { background: #4A4132; }"
-            "QPushButton:disabled { color: #6B5D43; }"
+            "QPushButton:hover { background: #26262A; }"
+            "QPushButton:disabled { color: #6E6E76; }"
         )
         reload_btn.clicked.connect(self.reload)
         status_row.addWidget(reload_btn)

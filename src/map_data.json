@@ -1,23 +1,30 @@
 {
-  "version": 3,
+  "version": 4,
   "meta": {
     "name": "Inventory Map",
     "units": "m",
     "up_axis": "Y",
-    "savedAt": "2027-01-01T20:17:09.798Z"
+    "savedAt": "2027-01-01T22:08:19.129Z"
   },
   "grid": {
     "cell": 0.5,
     "cols": 60,
     "rows": 40
   },
+  "groups": [
+    {
+      "id": "g-xndf3i",
+      "name": "Group 2",
+      "color": "#00ffff"
+    }
+  ],
   "shelves": [
     {
-      "id": "s-xuya07",
+      "id": "s-ytndqp",
       "name": "Shelf 1",
-      "x": 3,
+      "x": 0,
       "y": 0,
-      "z": 2.5,
+      "z": 11.5,
       "w": 2.4,
       "h": 1.8,
       "d": 1,
@@ -34,20 +41,16 @@
         },
         {
           "name": "Level 3",
-          "slots": 4
-        },
-        {
-          "name": "Level 4",
           "slots": 4
         }
       ]
     },
     {
-      "id": "s-kx045f",
+      "id": "s-s2qd55",
       "name": "Shelf 2",
-      "x": 6.5,
+      "x": 4,
       "y": 0,
-      "z": 2.5,
+      "z": 6,
       "w": 2.4,
       "h": 1.8,
       "d": 1,
@@ -65,13 +68,234 @@
         {
           "name": "Level 3",
           "slots": 4
+        }
+      ]
+    },
+    {
+      "id": "s-yq00zs",
+      "name": "Shelf 3",
+      "x": 7.5,
+      "y": 0,
+      "z": 11.5,
+      "w": 2.4,
+      "h": 1.8,
+      "d": 1,
+      "rotation": 0,
+      "color": "#3b82f6",
+      "levels": [
+        {
+          "name": "Level 1",
+          "slots": 4
         },
         {
-          "name": "Level 4",
+          "name": "Level 2",
+          "slots": 4
+        },
+        {
+          "name": "Level 3",
+          "slots": 4
+        }
+      ]
+    },
+    {
+      "id": "s-7rild9",
+      "name": "Shelf 4",
+      "x": 10.5,
+      "y": 0,
+      "z": 11.5,
+      "w": 2.4,
+      "h": 1.8,
+      "d": 1,
+      "rotation": 0,
+      "color": "#3b82f6",
+      "levels": [
+        {
+          "name": "Level 1",
+          "slots": 4
+        },
+        {
+          "name": "Level 2",
+          "slots": 4
+        },
+        {
+          "name": "Level 3",
+          "slots": 4
+        }
+      ]
+    },
+    {
+      "id": "s-afsmii",
+      "name": "Shelf 1 copy",
+      "x": 0,
+      "y": 0,
+      "z": 6,
+      "w": 2.4,
+      "h": 1.8,
+      "d": 0.861,
+      "rotation": 0,
+      "color": "#3b82f6",
+      "levels": [
+        {
+          "name": "Level 1",
+          "slots": 4
+        },
+        {
+          "name": "Level 2",
+          "slots": 4
+        },
+        {
+          "name": "Level 3",
+          "slots": 4
+        }
+      ]
+    },
+    {
+      "id": "s-cfptr9",
+      "name": "Shelf 2 copy",
+      "x": 4,
+      "y": 0,
+      "z": 11.5,
+      "w": 2.4,
+      "h": 1.8,
+      "d": 1,
+      "rotation": 0,
+      "color": "#3b82f6",
+      "levels": [
+        {
+          "name": "Level 1",
+          "slots": 4
+        },
+        {
+          "name": "Level 2",
+          "slots": 4
+        },
+        {
+          "name": "Level 3",
+          "slots": 4
+        }
+      ]
+    },
+    {
+      "id": "s-emvexs",
+      "name": "Shelf 2 copy copy",
+      "x": 7,
+      "y": 0,
+      "z": 6,
+      "w": 2.4,
+      "h": 1.8,
+      "d": 1,
+      "rotation": 0,
+      "color": "#3b82f6",
+      "levels": [
+        {
+          "name": "Level 1",
+          "slots": 4
+        },
+        {
+          "name": "Level 2",
+          "slots": 4
+        },
+        {
+          "name": "Level 3",
+          "slots": 4
+        }
+      ]
+    },
+    {
+      "id": "s-3ss3xt",
+      "name": "Shelf 2 copy copy copy",
+      "x": 10,
+      "y": 0,
+      "z": 6,
+      "w": 2.4,
+      "h": 1.8,
+      "d": 1,
+      "rotation": 0,
+      "color": "#3b82f6",
+      "levels": [
+        {
+          "name": "Level 1",
+          "slots": 4
+        },
+        {
+          "name": "Level 2",
+          "slots": 4
+        },
+        {
+          "name": "Level 3",
           "slots": 4
         }
       ]
     }
   ],
-  "items": []
+  "items": [
+    {
+      "id": "i-yu5twd",
+      "name": "Item 1",
+      "sku": "",
+      "groupId": "g-xndf3i",
+      "x": 9.1,
+      "y": 0.013,
+      "z": 6,
+      "w": 0.4,
+      "h": 0.4,
+      "d": 0.4,
+      "rotation": 0,
+      "color": "#00ffff",
+      "qty": 10,
+      "shelfId": "s-3ss3xt",
+      "level": 1
+    },
+    {
+      "id": "i-wusddk",
+      "name": "Item 2",
+      "sku": "",
+      "groupId": null,
+      "x": 6.1,
+      "y": 0.013,
+      "z": 6,
+      "w": 0.4,
+      "h": 0.4,
+      "d": 0.4,
+      "rotation": 0,
+      "color": "#f59e0b",
+      "qty": 1,
+      "shelfId": "s-emvexs",
+      "level": 1
+    },
+    {
+      "id": "i-27vqmk",
+      "name": "Item 3",
+      "sku": "",
+      "groupId": null,
+      "x": 9.6,
+      "y": 1.213,
+      "z": 11.5,
+      "w": 0.4,
+      "h": 0.4,
+      "d": 0.4,
+      "rotation": 0,
+      "color": "#f59e0b",
+      "qty": 1,
+      "shelfId": "s-7rild9",
+      "level": 3
+    },
+    {
+      "id": "i-djkvw6",
+      "name": "Item 4",
+      "sku": "",
+      "groupId": "g-xndf3i",
+      "x": 6.7,
+      "y": 0.013,
+      "z": 6,
+      "w": 0.4,
+      "h": 0.4,
+      "d": 0.4,
+      "rotation": 0,
+      "color": "#00ffff",
+      "qty": 1,
+      "shelfId": "s-emvexs",
+      "level": 1
+    }
+  ]
 }
