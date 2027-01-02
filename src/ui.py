@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import calendar
 import csv
+import json
 import os
 import sys
 import traceback
@@ -22,8 +23,8 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QEasingCurve, QEvent, QPoint, QPropertyAnimation, QSize, Qt, QTimer
-from PySide6.QtGui import QAction, QIcon, QKeySequence, QPixmap, QShortcut
+from PySide6.QtCore import QEvent, QPoint, QSize, Qt, QTimer, QUrl
+from PySide6.QtGui import QAction, QDesktopServices, QIcon, QKeySequence, QPixmap, QShortcut
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -75,27 +76,80 @@ try:
 except Exception:
     _HAS_WEBENGINE = False
 
-# Near-black, neutral monochrome palette: flat surfaces, hairline borders and a
-# light accent — no warm tints and no glow/hatch effects.
-WHITE = "#F4F4F6"            # primary text
-WHITE_SMOKE = "#D0D0D5"      # strong/secondary text & icons
-DUST_GREY = "#6E6E76"        # muted text, grid lines / scrollbar tracks
-SILVER = "#A1A1A8"           # secondary text
-STRAWBERRY = "#EDEDEF"       # light accent (kept under the legacy name)
-MAHOGANY = "#B4B4BA"         # accent hover / mid tone
-MAHOGANY_DEEP = "#2A2A30"    # pressed / selected surfaces
-DARK_GARNET = "#26262A"      # deep surfaces / borders
-CARBON = "#141416"           # card & panel surface
-BLACK = "#0B0B0D"            # app background
+# ------------------------------------------------------------------- tokens
+# Warm charcoal surface ramp with a violet accent, plus a small set of
+# supporting hues. Depth comes from the surface scale plus hairline
+# separators — never from heavy borders, gradients or glows. Type is a single
+# family (Segoe UI) with three weights of contrast: primary / secondary /
+# muted.
+#
+# The extra hues are functional, not decorative: each one carries a meaning
+# and they only ever appear on state, metrics and data — so the interface
+# reads as alive without turning into confetti.
+BG = "#0C0B0A"            # app background
+RAIL = "#100E0C"          # persistent left navigation rail
+SURFACE = "#171412"       # panels, cards, primary surface
+SURFACE_2 = "#1D1917"     # inputs, table body, nested surface
+SURFACE_3 = "#262119"     # hover / raised surface
+LINE = "#282320"          # hairline separator
+LINE_STRONG = "#3B342C"   # stronger separator / focus outline
+TEXT = "#F2EBE3"          # primary text (warm off-white)
+TEXT_2 = "#AB9F93"        # secondary text
+TEXT_3 = "#7C7268"        # muted text / captions
 
-# Chart palette mapped to a neutral grey ramp so the matplotlib views match the shell.
+ACCENT = "#8B5CF6"        # violet: primary actions, active state, selection
+ACCENT_HOVER = "#A47CFF"
+ACCENT_PRESSED = "#7141D9"
+ACCENT_SOFT = "#241A3A"   # accent-tinted surface (active nav, selection)
+
+# Supporting hues. Bright enough to read on charcoal, soft enough not to glare.
+CYAN = "#22D3EE"
+TEAL = "#2DD4BF"
+GREEN = "#4ADE80"
+AMBER = "#F5A524"
+ORANGE = "#FB923C"
+ROSE = "#F2555A"
+
+# Readable on-surface variants of the hues, for text and icons.
+V_VIOLET = "#A78BFA"
+V_CYAN = "#67E8F9"
+V_TEAL = "#5EEAD4"
+V_GREEN = "#86EFAC"
+V_AMBER = "#FBBF69"
+V_ROSE = "#FDA4AF"
+
+# Soft tinted surfaces, one per hue, for the active navigation item.
+SOFT = {
+    "violet": "#241A3A",
+    "cyan": "#10333A",
+    "amber": "#3A2A14",
+    "teal": "#10332C",
+    "rose": "#3A1A20",
+    "green": "#16301F",
+}
+
+# Legacy aliases retained so existing references keep resolving.
+WHITE = TEXT
+WHITE_SMOKE = "#D5CBC1"
+DUST_GREY = TEXT_3
+SILVER = TEXT_2
+STRAWBERRY = ACCENT
+MAHOGANY = ACCENT_HOVER
+MAHOGANY_DEEP = ACCENT_SOFT
+DARK_GARNET = LINE
+CARBON = SURFACE
+BLACK = BG
+
+# Chart palette: the accent leads, then the supporting hues, so matplotlib
+# views are colourful but still clearly part of the same system.
 RETRO = {
-    "bg": BLACK,
-    "paper": CARBON,
-    "ink": WHITE_SMOKE,
-    "grid": DUST_GREY,
+    "bg": BG,
+    "paper": SURFACE,
+    "ink": "#D5CBC1",
+    "grid": "#413A32",
     "palette": [
-        "#EDEDEF", "#B4B4BA", "#8B8B93", "#D0D0D5", "#6E6E76", "#4A4A52",
+        "#8B5CF6", "#22D3EE", "#F5A524", "#2DD4BF", "#F2555A",
+        "#FB923C", "#4ADE80", "#6366F1", "#EC4899", "#38BDF8",
     ],
 }
 
@@ -103,123 +157,164 @@ APP_STYLESHEET = """
 QWidget {
     font-family: "Segoe UI";
     font-size: 9.5pt;
-    color: #D0D0D5;
+    color: #AB9F93;
 }
-QMainWindow, QDialog { background: #0B0B0D; }
+QMainWindow, QDialog { background: #0C0B0A; }
 QLabel { background: transparent; }
 
-QFrame#sideNav {
-    background: #0F0F11;
-    border-right: 1px solid #26262A;
-}
-QFrame#sideNavBackdrop {
-    background: rgba(0, 0, 0, 190);
+/* ---------------------------------------------------- persistent left rail */
+QFrame#appRail {
+    background: #100E0C;
     border: none;
+    border-right: 1px solid #282320;
 }
-QPushButton#navToggleBtn {
-    background: #1A1A1E;
-    border: 1px solid #33333A;
-    border-radius: 8px;
-    padding: 7px 13px;
-    color: #F4F4F6;
-    font-size: 13pt;
+QLabel#railBrand {
+    color: #F2EBE3;
+    font-size: 10.5pt;
     font-weight: 700;
-    min-width: 34px;
+    letter-spacing: 0.5px;
 }
-QPushButton#navToggleBtn:hover { background: #26262A; border-color: #EDEDEF; color: #EDEDEF; }
-QPushButton#navToggleBtn:pressed { background: #2A2A30; color: #0B0B0D; }
-QPushButton#navToggleBtn[open="true"] { background: #EDEDEF; color: #0B0B0D; border-color: #EDEDEF; }
-QLabel#sideNavTitle {
-    color: #EDEDEF;
-    font-size: 8pt;
+QLabel#railSection {
+    color: #7C7268;
+    font-size: 7.5pt;
     font-weight: 700;
     letter-spacing: 2px;
 }
-QPushButton#sideNavBtn {
+QPushButton#railNavBtn {
     background: transparent;
-    border: 1px solid transparent;
-    border-radius: 8px;
-    padding: 10px 14px;
-    color: #8B8B93;
-    font-size: 10.5pt;
+    border: none;
+    border-left: 2px solid transparent;
+    border-radius: 0;
+    padding: 8px 12px;
+    color: #AB9F93;
+    font-size: 9.5pt;
     text-align: left;
-    min-height: 22px;
+    min-height: 20px;
 }
-QPushButton#sideNavBtn:hover { background: #1A1A1E; color: #F4F4F6; }
-QPushButton#sideNavBtn:checked {
-    background: #EDEDEF;
-    border: 1px solid #EDEDEF;
-    color: #0B0B0D;
-    font-weight: 700;
+QPushButton#railNavBtn:hover { background: #1D1917; color: #F2EBE3; }
+/* Each page owns a hue, so the rail doubles as a colour-coded key. */
+QPushButton#railNavBtn[hue="violet"]:checked {
+    background: #241A3A; border-left: 2px solid #8B5CF6; color: #F2EBE3; font-weight: 600;
 }
-QPushButton#sideNavBtn:checked:hover { background: #FFFFFF; }
-QFrame#sideNavDivider { background: #26262A; max-height: 1px; }
+QPushButton#railNavBtn[hue="cyan"]:checked {
+    background: #10333A; border-left: 2px solid #22D3EE; color: #F2EBE3; font-weight: 600;
+}
+QPushButton#railNavBtn[hue="amber"]:checked {
+    background: #3A2A14; border-left: 2px solid #F5A524; color: #F2EBE3; font-weight: 600;
+}
+QPushButton#railNavBtn[hue="teal"]:checked {
+    background: #10332C; border-left: 2px solid #2DD4BF; color: #F2EBE3; font-weight: 600;
+}
+QPushButton#railNavBtn[hue="rose"]:checked {
+    background: #3A1A20; border-left: 2px solid #F2555A; color: #F2EBE3; font-weight: 600;
+}
+QPushButton#railNavBtn[hue="green"]:checked {
+    background: #16301F; border-left: 2px solid #4ADE80; color: #F2EBE3; font-weight: 600;
+}
+QFrame#railDivider { background: #282320; max-height: 1px; }
+QLabel#railFooter { color: #7C7268; font-size: 7.5pt; }
+/* Rail tools (Map Builder / Upload Map) — same rhythm as the nav buttons. */
+QPushButton#railToolBtn {
+    background: transparent; border: none; border-left: 2px solid transparent;
+    border-radius: 0; padding: 6px 12px; color: #AB9F93;
+    font-size: 8.5pt; font-weight: 600; text-align: left; min-height: 18px;
+}
+QPushButton#railToolBtn:hover { background: #1D1917; border-left-color: #8B5CF6; color: #F2EBE3; }
+QPushButton#railToolBtn:pressed { background: #241A3A; color: #FFFCF8; }
 
+/* ------------------------------------------------------------------ header */
+QFrame#appHeader {
+    background: #0C0B0A;
+    border: none;
+    border-bottom: 1px solid #282320;
+}
+QLabel#headerStatus {
+    color: #AB9F93;
+    font-size: 8pt;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    padding: 4px 10px;
+    background: #1D1917;
+    border: none;
+}
+QLabel#headerStatus[state="connected"] { color: #86EFAC; background: #16301F; }
+QLabel#headerStatus[state="awaiting"] { color: #FBBF69; background: #3A2A14; }
+QLabel#dirtyTag {
+    color: #FBBF69;
+    font-size: 8pt;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+}
+QLabel#pageTitle { color: #F2EBE3; font-size: 15pt; font-weight: 700; }
+QLabel#pageKicker {
+    color: #7C7268;
+    font-size: 7.5pt;
+    font-weight: 700;
+    letter-spacing: 2px;
+}
+QLabel#fieldLabel { color: #7C7268; font-size: 8pt; font-weight: 600; }
+QLabel#mutedLabel { color: #7C7268; }
+QFrame#sourceBar {
+    background: #171412;
+    border: none;
+    border-radius: 0;
+}
+QScrollArea#editorScroll {
+    background: #171412;
+    border: none;
+    border-radius: 0;
+}
+QScrollArea#editorScroll > QWidget > QWidget { background: #171412; }
+
+/* --------------------------------------------------------------- controls */
 QPushButton {
-    background: #1A1A1E;
-    border: 1px solid #33333A;
-    border-radius: 7px;
-    padding: 7px 15px;
-    color: #D0D0D5;
+    background: #262119;
+    border: none;
+    border-radius: 0;
+    padding: 7px 14px;
+    color: #F2EBE3;
     min-height: 18px;
 }
-QPushButton:hover {
-    background: #26262A;
-    border-color: #33333A;
-    color: #FFFFFF;
-}
-QPushButton:pressed {
-    background: #2A2A30;
-    border-color: #33333A;
-}
-QPushButton:disabled {
-    background: #101012;
-    color: #6E6E76;
-    border-color: #1A1A1E;
-}
+QPushButton:hover { background: #322B24; color: #FFFCF8; }
+QPushButton:pressed { background: #121110; }
+QPushButton:disabled { background: #171412; color: #6B6157; }
 QPushButton[primary="true"] {
-    background: #EDEDEF;
-    border: 1px solid #EDEDEF;
-    color: #0B0B0D;
+    background: #8B5CF6;
+    border: none;
+    color: #0C0B0A;
     font-weight: 700;
 }
-QPushButton[primary="true"]:hover {
-    background: #FFFFFF;
-    border-color: #FFFFFF;
-}
-QPushButton[primary="true"]:pressed {
-    background: #B4B4BA;
-    border-color: #B4B4BA;
-    color: #0B0B0D;
-}
-QPushButton[primary="true"]:disabled {
-    background: #3A3A42;
-    color: #8B8B93;
-    border-color: #3A3A42;
-}
+QPushButton[primary="true"]:hover { background: #A47CFF; color: #0C0B0A; }
+QPushButton[primary="true"]:pressed { background: #7141D9; color: #0C0B0A; }
+QPushButton[primary="true"]:disabled { background: #33245C; color: #8574A8; }
+/* Destructive and affirmative actions carry their own hue. */
+QPushButton[variant="danger"] { color: #FDA4AF; }
+QPushButton[variant="danger"]:hover { background: #3A1A20; color: #FDA4AF; }
+QPushButton[variant="success"] { color: #86EFAC; }
+QPushButton[variant="success"]:hover { background: #16301F; color: #86EFAC; }
 
 QLineEdit, QComboBox, QPlainTextEdit, QSpinBox, QDateEdit {
-    background: #131315;
-    border: 1px solid #33333A;
-    border-radius: 7px;
+    background: #1D1917;
+    border: none;
+    border-radius: 0;
     padding: 7px 10px;
-    color: #F4F4F6;
-    selection-background-color: #2A2A30;
-    selection-color: #FFFFFF;
+    color: #F2EBE3;
+    selection-background-color: #241A3A;
+    selection-color: #F2EBE3;
 }
 QLineEdit:focus, QComboBox:focus, QPlainTextEdit:focus,
 QSpinBox:focus, QDateEdit:focus {
-    border: 1px solid #4A4A52;
+    background: #262119;
 }
 QLineEdit:disabled, QComboBox:disabled, QPlainTextEdit:disabled {
-    color: #6E6E76;
+    color: #6B6157;
 }
 QComboBox QAbstractItemView {
-    background: #141416;
-    color: #F4F4F6;
-    border: 1px solid #33333A;
-    selection-background-color: #2A2A30;
-    selection-color: #FFFFFF;
+    background: #1D1917;
+    color: #F2EBE3;
+    border: none;
+    selection-background-color: #241A3A;
+    selection-color: #F2EBE3;
     outline: none;
     padding: 3px;
 }
@@ -228,148 +323,168 @@ QComboBox::down-arrow {
     image: none;
     border-left: 4px solid transparent;
     border-right: 4px solid transparent;
-    border-top: 5px solid #8B8B93;
+    border-top: 5px solid #7C7268;
     margin-right: 7px;
 }
 
 QGroupBox {
-    background: #141416;
-    border: 1px solid #26262A;
-    border-radius: 11px;
-    margin-top: 15px;
+    background: #171412;
+    border: none;
+    border-radius: 0;
+    margin-top: 14px;
     padding: 12px 10px 10px 10px;
-    color: #D0D0D5;
+    color: #AB9F93;
 }
 QGroupBox::title {
     subcontrol-origin: margin;
     subcontrol-position: top left;
-    left: 13px;
+    left: 11px;
     padding: 0 6px;
-    color: #F4F4F6;
-    font-weight: 600;
-}
-
-QScrollArea#dashboardScroll { background: #0B0B0D; border: none; }
-QWidget#dashboardPage { background: #0B0B0D; }
-QFrame#dashboardKpiCard {
-    background: #141416;
-    border: 1px solid #26262A;
-    border-radius: 10px;
-}
-QFrame#dashboardKpiCard:hover { border-color: #33333A; }
-QFrame#mapPlaceholder {
-    background: #161618;
-    border: 1px solid #33333A;
-    border-radius: 13px;
-}
-QGroupBox#dashboardPanel {
-    background: #141416;
-    border: 1px solid #26262A;
-    border-radius: 11px;
-}
-QGroupBox#dashboardPanel::title {
-    color: #F4F4F6;
+    color: #F2EBE3;
+    font-size: 8pt;
     font-weight: 700;
+    letter-spacing: 1px;
 }
 
+/* -------------------------------------------------------------- dashboard */
+QScrollArea#dashboardScroll { background: #0C0B0A; border: none; }
+QWidget#dashboardPage { background: #0C0B0A; }
+QFrame#mapPlaceholder {
+    background: #14110F;
+    border: none;
+    border-radius: 0;
+}
+QFrame#inspectorPanel {
+    background: #171412;
+    border: none;
+    border-radius: 0;
+}
+QLabel#statValue { color: #F2EBE3; font-size: 19pt; font-weight: 700; }
+/* Each headline metric is colour-coded so the strip is scannable at a glance. */
+QLabel#statValue[hue="violet"] { color: #A78BFA; }
+QLabel#statValue[hue="cyan"] { color: #67E8F9; }
+QLabel#statValue[hue="amber"] { color: #FBBF69; }
+QLabel#statValue[hue="teal"] { color: #5EEAD4; }
+QLabel#statValue[hue="rose"] { color: #FDA4AF; }
+QLabel#statCaption {
+    color: #7C7268;
+    font-size: 7.5pt;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+QLabel#inspectorHeading {
+    color: #7C7268;
+    font-size: 7.5pt;
+    font-weight: 700;
+    letter-spacing: 2px;
+}
+QLabel#inspectorKey { color: #AB9F93; font-size: 9pt; }
+QLabel#inspectorValue { color: #F2EBE3; font-size: 11pt; font-weight: 700; }
+QLabel#inspectorFile { color: #D5CBC1; font-size: 9pt; font-weight: 600; }
+QFrame#hDivider { background: #282320; max-height: 1px; }
+QFrame#vDivider { background: #282320; max-width: 1px; }
+
+/* ------------------------------------------------------------------ tables */
 QTableWidget {
-    background: #131315;
-    alternate-background-color: #17171A;
-    gridline-color: #232327;
-    border: 1px solid #26262A;
-    border-radius: 9px;
-    color: #D0D0D5;
-    selection-background-color: #2E2E36;
-    selection-color: #FFFFFF;
+    background: #171412;
+    alternate-background-color: #1A1715;
+    gridline-color: #221E1A;
+    border: none;
+    border-radius: 0;
+    color: #D5CBC1;
+    selection-background-color: #241A3A;
+    selection-color: #FFFCF8;
 }
 QHeaderView::section {
-    background: #1A1A1E;
-    color: #F4F4F6;
+    background: #171412;
+    color: #7C7268;
     padding: 9px 7px;
     border: none;
-    border-bottom: 1px solid #33333A;
-    font-weight: 600;
+    border-bottom: 1px solid #282320;
+    font-size: 8pt;
+    font-weight: 700;
+    letter-spacing: 1px;
 }
 QTableWidget::item { padding: 7px; }
-QTableWidget::item:selected { background: #2E2E36; color: #FFFFFF; }
-QTableCornerButton::section { background: #1A1A1E; border: none; }
+QTableWidget::item:selected { background: #241A3A; color: #FFFCF8; }
+QTableCornerButton::section { background: #171412; border: none; }
 
 QListWidget {
-    background: #131315;
-    border: 1px solid #26262A;
-    border-radius: 8px;
-    color: #D0D0D5;
+    background: #171412;
+    border: none;
+    border-radius: 0;
+    color: #D5CBC1;
     outline: none;
 }
 QListWidget::item { padding: 7px 9px; }
-QListWidget::item:hover { background: #202024; }
-QListWidget::item:selected { background: #2A2A30; color: #FFFFFF; }
+QListWidget::item:hover { background: #262119; }
+QListWidget::item:selected { background: #241A3A; color: #FFFCF8; }
 
-QCalendarWidget QWidget { background: #141416; color: #F4F4F6; }
-QCalendarWidget QToolButton { color: #F4F4F6; }
+QCalendarWidget QWidget { background: #171412; color: #F2EBE3; }
+QCalendarWidget QToolButton { color: #F2EBE3; }
 QStatusBar {
-    background: #0A0A0C;
-    color: #8B8B93;
-    border-top: 1px solid #232327;
+    background: #0C0B0A;
+    color: #7C7268;
+    border-top: 1px solid #282320;
 }
 QToolTip {
-    background: #1A1A1E;
-    color: #F4F4F6;
-    border: 1px solid #33333A;
+    background: #262119;
+    color: #F2EBE3;
+    border: none;
     padding: 5px 7px;
 }
-QScrollBar:vertical { background: #0B0B0D; width: 11px; margin: 0; }
+QScrollBar:vertical { background: transparent; width: 10px; margin: 0; }
 QScrollBar::handle:vertical {
-    background: #33333A;
-    border-radius: 5px;
+    background: #3A342D;
+    border-radius: 0;
     min-height: 28px;
 }
-QScrollBar::handle:vertical:hover { background: #B4B4BA; }
-QScrollBar:horizontal { background: #0B0B0D; height: 11px; margin: 0; }
+QScrollBar::handle:vertical:hover { background: #8B5CF6; }
+QScrollBar:horizontal { background: transparent; height: 10px; margin: 0; }
 QScrollBar::handle:horizontal {
-    background: #33333A;
-    border-radius: 5px;
+    background: #3A342D;
+    border-radius: 0;
     min-width: 28px;
 }
-QScrollBar::handle:horizontal:hover { background: #B4B4BA; }
+QScrollBar::handle:horizontal:hover { background: #8B5CF6; }
 QScrollBar::add-line, QScrollBar::sub-line { height: 0; width: 0; }
 QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
 
 QMenu {
-    background: #141416;
-    border: 1px solid #33333A;
-    color: #F4F4F6;
+    background: #171412;
+    border: none;
+    color: #F2EBE3;
     padding: 5px;
 }
-QMenu::item:selected { background: #2A2A30; }
+QMenu::item:selected { background: #241A3A; }
 
 QPushButton#mapFullscreenBtn {
-    background: #1A1A1E;
-    border: 1px solid #33333A;
-    border-radius: 6px;
+    background: #262119;
+    border: none;
+    border-radius: 0;
     padding: 0;
-    color: #D0D0D5;
+    color: #AB9F93;
     font-size: 11pt;
     font-weight: 700;
 }
-QPushButton#mapFullscreenBtn:hover { background: #26262A; border-color: #EDEDEF; color: #EDEDEF; }
-QPushButton#mapFullscreenBtn:pressed { background: #2A2A30; }
-QPushButton#mapFullscreenBtn:disabled { color: #4A4A52; border-color: #1A1A1E; }
+QPushButton#mapFullscreenBtn:hover { background: #322B24; color: #A78BFA; }
+QPushButton#mapFullscreenBtn:pressed { background: #121110; }
+QPushButton#mapFullscreenBtn:disabled { color: #413A32; }
 
 QFrame#mapFullscreenBar {
-    background: #101012;
+    background: #0C0B0A;
     border: none;
-    border-bottom: 1px solid #26262A;
+    border-bottom: 1px solid #282320;
 }
 QPushButton#mapFullscreenExit {
-    background: #1A1A1E;
-    border: 1px solid #33333A;
-    border-radius: 6px;
+    background: #262119;
+    border: none;
+    border-radius: 0;
     padding: 5px 12px;
-    color: #D0D0D5;
+    color: #F2EBE3;
 }
-QPushButton#mapFullscreenExit:hover { background: #26262A; border-color: #EDEDEF; color: #EDEDEF; }
-QPushButton#mapFullscreenExit:pressed { background: #2A2A30; }
+QPushButton#mapFullscreenExit:hover { background: #322B24; color: #FFFCF8; }
+QPushButton#mapFullscreenExit:pressed { background: #121110; }
 """
 
 
@@ -414,10 +529,10 @@ SECTION_SIZING: dict[str, dict[str, Any]] = {
 
     # --- header ---------------------------------------------------------
     "header": {
-        "margin_left": 15, "margin_top": 10, "margin_right": 17, "margin_bottom": 10,
-        "spacing": 12, "radius": 12, "logo_size": 48,
-        "title_size": 16, "subtitle_size": 9, "title_spacing": 1,
-        "status_pad_h": 11, "status_pad_v": 7, "status_radius": 8,
+        "margin_left": 14, "margin_top": 6, "margin_right": 14, "margin_bottom": 6,
+        "spacing": 10, "radius": 10, "logo_size": 24,
+        "title_size": 12, "subtitle_size": 8, "title_spacing": 0,
+        "status_pad_h": 10, "status_pad_v": 3, "status_radius": 7,
     },
 
     # --- data source path row -------------------------------------------
@@ -439,11 +554,11 @@ SECTION_SIZING: dict[str, dict[str, Any]] = {
         "heading_spacing": 8,
         "lang_min_width": 135, "lang_max_width": 180,
         # KPI cards strip
-        "kpi_h_spacing": 9, "kpi_v_spacing": 8,
-        "kpi_min_height": 88, "kpi_max_height": 105,
-        "kpi_margin_left": 11, "kpi_margin_top": 9, "kpi_margin_right": 11, "kpi_margin_bottom": 9,
-        "kpi_spacing": 9, "kpi_icon_size": 37, "kpi_icon_radius": 18,
-        "kpi_value_size": 18, "kpi_caption_size": 7.5, "kpi_icon_font_size": 15,
+        "kpi_h_spacing": 10, "kpi_v_spacing": 5,
+        "kpi_min_height": 80, "kpi_max_height": 96,
+        "kpi_margin_left": 12, "kpi_margin_top": 10, "kpi_margin_right": 12, "kpi_margin_bottom": 10,
+        "kpi_spacing": 10, "kpi_icon_size": 30, "kpi_icon_radius": 15,
+        "kpi_value_size": 18, "kpi_caption_size": 7.5, "kpi_icon_font_size": 13,
         # main grid (map + side panels)
         "main_h_spacing": 10, "main_v_spacing": 9,
         # map workspace
@@ -587,13 +702,60 @@ def load_logo(size: int | None = None) -> QPixmap | None:
 
 
 def title_label(text: str) -> QLabel:
+    """Create a page heading. Styling comes from the ``#pageTitle`` QSS rule."""
     label = QLabel(text)
-    font = label.font()
-    font.setPointSize(14)
-    font.setBold(True)
-    label.setFont(font)
-    label.setStyleSheet("color: #FFFFFF;")
+    label.setObjectName("pageTitle")
     return label
+
+
+def kicker_label(text: str) -> QLabel:
+    """Create a small uppercase section label above a heading."""
+    label = QLabel(text.upper())
+    label.setObjectName("pageKicker")
+    return label
+
+
+def field_label(text: str) -> QLabel:
+    """Create a small muted label that captions an input control."""
+    label = QLabel(text)
+    label.setObjectName("fieldLabel")
+    return label
+
+
+def hairline(horizontal: bool = True) -> QFrame:
+    """A one-pixel separator frame used instead of heavy region borders."""
+    line = QFrame()
+    line.setObjectName("hDivider" if horizontal else "vDivider")
+    if horizontal:
+        line.setFixedHeight(1)
+    else:
+        line.setFixedWidth(1)
+    return line
+
+
+class ElidedLabel(QLabel):
+    """Single-line label that elides its text with an ellipsis when too narrow.
+
+    Used for the compact header tagline so it stays on one line and never pushes
+    the status badge out of the bar on smaller windows.
+    """
+
+    def __init__(self, text: str = "", parent: QWidget | None = None):
+        super().__init__(text, parent)
+        self._full_text = text
+
+    def setText(self, text: str) -> None:  # type: ignore[override]
+        self._full_text = text
+        super().setText(text)
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(60, super().minimumSizeHint().height())
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        metrics = self.fontMetrics()
+        elided = metrics.elidedText(self._full_text, Qt.TextElideMode.ElideRight, max(0, self.width() - 2))
+        super().setText(elided)
 
 
 class SearchLineEdit(QLineEdit):
@@ -895,20 +1057,11 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------------ layout
     def _build_ui(self) -> None:
         central = QWidget()
-        root = QVBoxLayout(central)
-        root.setContentsMargins(
-            self.get_sizing("root", "margin_left"), self.get_sizing("root", "margin_top"),
-            self.get_sizing("root", "margin_right"), self.get_sizing("root", "margin_bottom"),
-        )
-        root.setSpacing(self.get_sizing("root", "spacing"))
+        outer = QHBoxLayout(central)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
 
-        root.addWidget(self._build_header())
-        root.addWidget(self._build_path_row())
-
-        # --- pages (formerly tabs; now shown one at a time) -------------
-        self.pages = QStackedWidget()
-        root.addWidget(self.pages, 1)
-
+        # --- pages (shown one at a time in the content column) -----------
         self.dashboard_tab = QWidget()
         self.inv_a_tab = QWidget()
         self.dispatch_tab = QWidget()
@@ -923,6 +1076,25 @@ class MainWindow(QMainWindow):
             core.tr("tab.dashboard"), core.tr("tab.inv_a"), core.tr("tab.dispatch"),
             core.tr("tab.templates"), core.tr("tab.history"), core.tr("tab.charts"),
         ]
+
+        # Persistent left navigation rail — always visible, never an overlay.
+        outer.addWidget(self._build_rail())
+
+        # Content column: app bar, data-source line, then the page stack.
+        content = QWidget()
+        root = QVBoxLayout(content)
+        root.setContentsMargins(
+            self.get_sizing("root", "margin_left"), self.get_sizing("root", "margin_top"),
+            self.get_sizing("root", "margin_right"), self.get_sizing("root", "margin_bottom"),
+        )
+        root.setSpacing(self.get_sizing("root", "spacing"))
+        root.addWidget(self._build_header())
+        root.addWidget(self._build_path_row())
+
+        self.pages = QStackedWidget()
+        root.addWidget(self.pages, 1)
+        outer.addWidget(content, 1)
+
         for page in self._page_widgets:
             self.pages.addWidget(page)
 
@@ -933,115 +1105,107 @@ class MainWindow(QMainWindow):
         self._build_history_tab()
         self._build_charts_tab()
 
-        root.addWidget(self._build_action_bar())
         self.setCentralWidget(central)
-
-        # --- slide-in vertical navigation drawer (hidden by default) ----
-        # Lives directly on the main window (not in the root layout) so it
-        # overlays the content on the right edge and slides in/out.
-        self._build_sidebar()
-        self._sidebar_open = False
-        self._place_sidebar(animate=False)
-        self._update_sidebar_buttons()
-
+        self._update_nav_buttons()
+        self._update_dirty_state()
         self.statusBar().showMessage(core.tr("status.ready"))
 
     def _build_header(self) -> QWidget:
         h = self.sizing_section("header")
         header = QFrame()
         header.setObjectName("appHeader")
-        header.setStyleSheet(
-            "QFrame#appHeader { background: #141416; border: 1px solid #26262A; "
-            f"border-radius: {h['radius']}px; }}"
-        )
         row = QHBoxLayout(header)
         row.setContentsMargins(h["margin_left"], h["margin_top"], h["margin_right"], h["margin_bottom"])
         row.setSpacing(h["spacing"])
-
-        # Slide-in navigation toggle — top-LEFT corner. Opens/closes the
-        # vertical drawer built in _build_sidebar().
-        self.nav_toggle_btn = QPushButton("☰")
-        self.nav_toggle_btn.setObjectName("navToggleBtn")
-        self.nav_toggle_btn.setToolTip(core.tr("tab.dashboard") + "  ·  " + core.tr("tab.inv_a") + "  ·  " + core.tr("tab.dispatch") + "  ·  " + core.tr("tab.templates") + "  ·  " + core.tr("tab.history") + "  ·  " + core.tr("tab.charts"))
-        self.nav_toggle_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.nav_toggle_btn.setProperty("open", False)
-        self.nav_toggle_btn.clicked.connect(lambda _checked=False: self.toggle_sidebar())
-        row.addWidget(self.nav_toggle_btn)
 
         logo = load_logo(h["logo_size"])
         if logo is not None:
             logo_label = QLabel()
             logo_label.setPixmap(logo)
-            row.addWidget(logo_label)
+            logo_label.setFixedSize(h["logo_size"], h["logo_size"])
+            row.addWidget(logo_label, 0, Qt.AlignmentFlag.AlignVCenter)
 
-        titles = QVBoxLayout()
-        titles.setSpacing(h["title_spacing"])
-        name = title_label(core.tr("app.title"))
-        name.setStyleSheet(f"color: #F4F4F6; font-size: {h['title_size']}pt; font-weight: 700;")
-        titles.addWidget(name)
-        subtitle = QLabel(core.tr("app.subtitle"))
-        subtitle.setStyleSheet(f"color: #8B8B93; font-size: {h['subtitle_size']}pt;")
-        subtitle.setWordWrap(True)
-        titles.addWidget(subtitle)
-        row.addLayout(titles)
-        row.addStretch(1)
+        # Brand block: title + tagline on a single line. The tagline elides
+        # instead of wrapping, so the bar keeps one thin row at any width.
+        brand = QHBoxLayout()
+        brand.setContentsMargins(0, 0, 0, 0)
+        brand.setSpacing(8)
+        name = QLabel(core.tr("app.title"))
+        name.setStyleSheet(f"color: {TEXT}; font-size: {h['title_size']}pt; font-weight: 700;")
+        brand.addWidget(name)
+        divider = hairline(horizontal=False)
+        divider.setFixedHeight(14)
+        divider.setFixedWidth(1)
+        brand.addWidget(divider)
+        subtitle = ElidedLabel(core.tr("app.subtitle"))
+        subtitle.setStyleSheet(f"color: {TEXT_3}; font-size: {h['subtitle_size']}pt;")
+        brand.addWidget(subtitle, 1)
+        row.addLayout(brand, 1)
 
-        self.header_status = QLabel("●  WORKSPACE READY")
-        self.header_status.setStyleSheet(
-            f"color: #EDEDEF; font-size: 8pt; font-weight: 700; "
-            f"padding: {h['status_pad_v']}px {h['status_pad_h']}px; background: #202024; "
-            f"border: 1px solid #3A3A42; border-radius: {h['status_radius']}px;"
-        )
+        # Unsaved-changes tag: only visible while there is something to save.
+        self.dirty_label = QLabel(core.tr("bar.unsaved"))
+        self.dirty_label.setObjectName("dirtyTag")
+        self.dirty_label.hide()
+        row.addWidget(self.dirty_label)
+
+        self.save_original_btn = mark_primary(QPushButton(core.tr("bar.save_original")))
+        self.save_original_btn.clicked.connect(self.commit_to_originals)
+        row.addWidget(self.save_original_btn)
+
+        self.header_status = QLabel(core.tr("header.ready"))
+        self.header_status.setObjectName("headerStatus")
+        self.header_status.setProperty("state", "idle")
         row.addWidget(self.header_status)
         self._header_frame = header
         return header
 
-    # ------------------------------------------------- slide-in navigation
-    def _build_sidebar(self) -> None:
-        """Build the hidden vertical navigation drawer.
+    # ------------------------------------------------------ left navigation
+    def _build_rail(self) -> QWidget:
+        """Build the persistent vertical navigation rail.
 
         One button per page (Dashboard, Inventory, Dispatch, Templates,
-        History, Charts). Clicking a button switches the visible page and
-        closes the drawer. The drawer is a child of the main window so it
-        overlays the content instead of pushing it.
+        History, Charts). The active page is marked by the accent bar on the
+        left edge of its button. The rail is part of the root layout, so it
+        never overlaps the content.
         """
         s = self.sizing_section("sidebar")
-        width = int(s.get("width", 240))
-
-        # Dimmed backdrop behind the drawer; click it to close.
-        self._sidebar_backdrop = QFrame(self)
-        self._sidebar_backdrop.setObjectName("sideNavBackdrop")
-        self._sidebar_backdrop.setStyleSheet("QFrame#sideNavBackdrop { background: rgba(0, 0, 0, 190); border: none; }")
-        self._sidebar_backdrop.installEventFilter(self)
-        self._sidebar_backdrop.hide()
-
-        self._sidebar = QFrame(self)
-        self._sidebar.setObjectName("sideNav")
-        self._sidebar.setFixedWidth(width)
-        layout = QVBoxLayout(self._sidebar)
+        rail = QFrame()
+        rail.setObjectName("appRail")
+        rail.setFixedWidth(int(s.get("width", 240)))
+        layout = QVBoxLayout(rail)
         layout.setContentsMargins(
             int(s.get("margin_left", 14)), int(s.get("margin_top", 14)),
             int(s.get("margin_right", 14)), int(s.get("margin_bottom", 14)),
         )
         layout.setSpacing(int(s.get("spacing", 6)))
 
-        title = QLabel(core.tr("app.title").upper())
-        title.setObjectName("sideNavTitle")
-        layout.addWidget(title)
+        logo = load_logo(30)
+        if logo is not None:
+            mark = QLabel()
+            mark.setPixmap(logo)
+            mark.setFixedSize(30, 30)
+            layout.addWidget(mark, 0, Qt.AlignmentFlag.AlignLeft)
+            layout.addSpacing(8)
+
+        section = QLabel(core.tr("rail.workspace"))
+        section.setObjectName("railSection")
+        layout.addWidget(section)
+        layout.addSpacing(2)
+
+        line = QFrame()
+        line.setObjectName("railDivider")
+        line.setFixedHeight(1)
+        layout.addWidget(line)
         layout.addSpacing(4)
 
-        divider = QFrame()
-        divider.setObjectName("sideNavDivider")
-        divider.setFixedHeight(1)
-        layout.addWidget(divider)
-        layout.addSpacing(6)
-
         icons = ["▦", "▤", "➤", "❏", "↺", "◔"]
+        # One hue per page so the rail reads as a colour key rather than a list.
+        hues = ["violet", "cyan", "amber", "teal", "rose", "green"]
         self._nav_buttons: list[QPushButton] = []
-        for index, (page_title) in enumerate(self._page_titles):
+        for index, page_title in enumerate(self._page_titles):
             btn = QPushButton(f"{icons[index]}   {page_title}")
-            btn.setObjectName("sideNavBtn")
-            btn.setProperty("class", "sideNavBtn")
+            btn.setObjectName("railNavBtn")
+            btn.setProperty("hue", hues[index % len(hues)])
             btn.setCheckable(True)
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.clicked.connect(lambda _checked=False, i=index: self._on_nav_clicked(i))
@@ -1049,161 +1213,108 @@ class MainWindow(QMainWindow):
             self._nav_buttons.append(btn)
 
         layout.addStretch(1)
-        hint = QLabel("☰")
-        hint.setStyleSheet("color: #6E6E76; font-size: 8pt;")
-        layout.addWidget(hint)
+        # Map tools sit at the foot of the rail, stacked full-width so they
+        # mirror the navigation buttons and stay readable in every language.
+        self.map_builder_btn = QPushButton(f"  {core.tr('rail.map_builder')}")
+        self.map_builder_btn.setObjectName("railToolBtn")
+        self.map_builder_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.map_builder_btn.clicked.connect(self._open_map_builder)
+        layout.addWidget(self.map_builder_btn)
 
-        self._sidebar_anim = QPropertyAnimation(self._sidebar, b"geometry", self)
-        self._sidebar_anim.setDuration(220)
-        self._sidebar_anim.setEasingCurve(QEasingCurve.Type.OutCubic)
-        self._sidebar.hide()
+        self.upload_map_btn = QPushButton(f" {core.tr('rail.upload_map')}")
+        self.upload_map_btn.setObjectName("railToolBtn")
+        self.upload_map_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.upload_map_btn.clicked.connect(self._upload_map)
+        layout.addWidget(self.upload_map_btn)
 
-    def _sidebar_top(self) -> int:
-        """Y offset where the drawer starts — just below the header, so the
-        ☰ toggle button in the top-left stays visible/clickable when open."""
-        header = getattr(self, "_header_frame", None)
-        if header is not None and header.height() > 0:
-            return header.y() + header.height() + 8
-        return 0
+        footer = QLabel(f"v{core.APP_VERSION}")
+        footer.setObjectName("railFooter")
+        layout.addWidget(footer)
+        return rail
 
-    def _sidebar_target_x(self, open_: bool) -> int:
-        width = self._sidebar.width()
-        return 0 if open_ else -width
+    def _open_map_builder(self) -> None:
+        """Open the standalone 3D map maker in the default web browser."""
+        maker = Path(__file__).resolve().parent / "3d_map_maker.html"
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(maker)))
 
-    def _place_sidebar(self, animate: bool = False) -> None:
-        """Position drawer + backdrop instantly (used on resize / rebuild)."""
-        if not hasattr(self, "_sidebar"):
+    def _upload_map(self) -> None:
+        """Replace ``src/map_data.json`` with a user-selected file, then reload the map."""
+        target = Path(__file__).resolve().parent / "map_data.json"
+        source, _selected_filter = QFileDialog.getOpenFileName(
+            self, core.tr("map.upload_caption"), str(target.parent),
+            core.tr("map.upload_filter"),
+        )
+        if not source:
             return
-        w, h = self.width(), self.height()
-        target_x = self._sidebar_target_x(getattr(self, "_sidebar_open", False))
-        top = self._sidebar_top()
-        self._sidebar.setGeometry(target_x, top, self._sidebar.width(), max(0, h - top))
-        self._sidebar.setVisible(bool(getattr(self, "_sidebar_open", False)))
-        # Backdrop covers everything except the drawer itself (and the header).
-        drawer_w = self._sidebar.width()
-        bx = drawer_w if getattr(self, "_sidebar_open", False) else 0
-        self._sidebar_backdrop.setGeometry(bx, top, max(0, w - bx), max(0, h - top))
-        self._sidebar_backdrop.setVisible(bool(getattr(self, "_sidebar_open", False)))
-        if getattr(self, "_sidebar_open", False):
-            self._sidebar_backdrop.raise_()
-            self._sidebar.raise_()
+        source_path = Path(source)
 
-    def eventFilter(self, watched, event) -> bool:
-        # Click on the dimmed backdrop closes the drawer.
-        if hasattr(self, "_sidebar_backdrop") and watched is self._sidebar_backdrop:
-            if event.type() == QEvent.Type.MouseButtonPress and getattr(self, "_sidebar_open", False):
-                self.toggle_sidebar(False)
-                return True
-        return super().eventFilter(watched, event)
-
-    def toggle_sidebar(self, open_: bool | None = None) -> None:
-        """Open/close the drawer (toggle when ``open_`` is None)."""
-        if not hasattr(self, "_sidebar"):
+        try:
+            text = source_path.read_text(encoding="utf-8-sig")
+        except OSError as exc:
+            _error(self, core.tr("map.upload_read_error_title"),
+                   core.tr("map.upload_read_error_msg").format(error=exc))
             return
-        self._sidebar_open = (not self._sidebar_open) if open_ is None else bool(open_)
-        if hasattr(self, "nav_toggle_btn"):
-            self.nav_toggle_btn.setProperty("open", self._sidebar_open)
-            self.nav_toggle_btn.style().unpolish(self.nav_toggle_btn)
-            self.nav_toggle_btn.style().polish(self.nav_toggle_btn)
-        # Animate the slide from/to the left edge.
-        w, h = self.width(), self.height()
-        drawer_w = self._sidebar.width()
-        open_x = 0
-        closed_x = -drawer_w
-        start_x = open_x if self._sidebar_open else self._sidebar.x()
-        end_x = open_x if self._sidebar_open else closed_x
-        if self._sidebar_open and not self._sidebar.isVisible():
-            start_x = closed_x  # slide in from off-screen
-        top = self._sidebar_top()
-        self._sidebar.setGeometry(start_x, top, drawer_w, max(0, h - top))
-        self._sidebar.show()
-        self._sidebar_backdrop.setGeometry(drawer_w, top, max(0, w - drawer_w), max(0, h - top))
-        self._sidebar_backdrop.setVisible(self._sidebar_open)
-        self._sidebar_backdrop.raise_()
-        self._sidebar.raise_()
-        self._sidebar_anim.stop()
-        self._sidebar_anim.setStartValue(self._sidebar.geometry())
-        self._sidebar_anim.setEndValue(self._sidebar.geometry().translated(end_x - start_x, 0))
-        self._sidebar_anim.start()
-        if not self._sidebar_open:
-            # Hide after the slide-out finishes.
-            QTimer.singleShot(230, lambda: self._sidebar.hide() if not self._sidebar_open else None)
 
-    def _update_sidebar_buttons(self) -> None:
+        try:
+            data = json.loads(text)
+        except json.JSONDecodeError as exc:
+            _error(self, core.tr("map.upload_invalid_title"),
+                   core.tr("map.upload_invalid_msg").format(error=exc))
+            return
+        if not isinstance(data, (dict, list)):
+            _error(self, core.tr("map.upload_invalid_title"),
+                   core.tr("map.upload_invalid_msg").format(
+                       error=core.tr("map.upload_invalid_shape")))
+            return
+
+        try:
+            target.write_text(text, encoding="utf-8")
+        except OSError as exc:
+            _error(self, core.tr("map.upload_write_error_title"),
+                   core.tr("map.upload_write_error_msg").format(error=exc))
+            return
+
+        self.reload_map()
+        _info(self, core.tr("map.upload_success_title"),
+              core.tr("map.upload_success_msg").format(name=source_path.name))
+
+    def _update_nav_buttons(self) -> None:
         if not hasattr(self, "_nav_buttons"):
             return
-        current = self.pages.currentIndex()
+        current = self.pages.currentIndex() if hasattr(self, "pages") else 0
         for i, btn in enumerate(self._nav_buttons):
             btn.setChecked(i == current)
 
     def show_page(self, index: int) -> None:
-        """Show one page by index and mark its drawer button active."""
+        """Show one page by index and mark its rail button active."""
         if not hasattr(self, "pages"):
             return
         index = max(0, min(int(index), self.pages.count() - 1))
         self.pages.setCurrentIndex(index)
-        self._update_sidebar_buttons()
+        self._update_nav_buttons()
 
     def _on_nav_clicked(self, index: int) -> None:
         self.show_page(index)
-        self.toggle_sidebar(False)
-
-    def resizeEvent(self, event) -> None:
-        super().resizeEvent(event)
-        self._place_sidebar(animate=False)
-
-    def keyPressEvent(self, event) -> None:
-        if event.key() == Qt.Key.Key_Escape and getattr(self, "_sidebar_open", False):
-            self.toggle_sidebar(False)
-            return
-        super().keyPressEvent(event)
 
     def _build_path_row(self) -> QWidget:
         p = self.sizing_section("path_row")
         row = QFrame()
         row.setObjectName("sourceBar")
-        row.setStyleSheet(
-            "QFrame#sourceBar { background: #101012; border: 1px solid #202024; "
-            f"border-radius: {p['radius']}px; }}"
-        )
         box = QHBoxLayout(row)
         box.setContentsMargins(p["margin_left"], p["margin_top"], p["margin_right"], p["margin_bottom"])
         box.setSpacing(p["spacing"])
 
-        source_caption = QLabel("DATA SOURCE")
-        source_caption.setStyleSheet(
-            "color: #EDEDEF; font-size: 8pt; font-weight: 700; letter-spacing: 1px;"
-        )
+        source_caption = QLabel(core.tr("path.data_source"))
+        source_caption.setObjectName("pageKicker")
         box.addWidget(source_caption)
         self.path_a_label = QLabel(core.tr("path.inventory_a_none"))
-        self.path_a_label.setStyleSheet("color: #9A9AA2;")
+        self.path_a_label.setObjectName("mutedLabel")
         box.addWidget(self.path_a_label, 1)
 
         choose = mark_primary(QPushButton(core.tr("path.choose_files")))
         choose.clicked.connect(self.choose_files)
         box.addWidget(choose)
         return row
-
-    def _build_action_bar(self) -> QWidget:
-        a = self.sizing_section("action_bar")
-        bar = QFrame()
-        bar.setObjectName("bottomActionBar")
-        bar.setStyleSheet(
-            "QFrame#bottomActionBar { background: #101012; border: 1px solid #202024; "
-            f"border-radius: {a['radius']}px; }}"
-        )
-        row = QHBoxLayout(bar)
-        row.setContentsMargins(a["margin_left"], a["margin_top"], a["margin_right"], a["margin_bottom"])
-        row.setSpacing(a["spacing"])
-        self.dirty_label = QLabel(core.tr("bar.no_changes"))
-        self.dirty_label.setStyleSheet("color: #8B8B93;")
-        row.addWidget(self.dirty_label)
-        row.addStretch(1)
-        self.save_original_btn = mark_primary(QPushButton(core.tr("bar.save_original")))
-        self.save_original_btn.clicked.connect(self.commit_to_originals)
-        row.addWidget(self.save_original_btn)
-        self._update_dirty_state()
-        return bar
 
     # --------------------------------------------------------------- dashboard
     def _build_dashboard(self) -> None:
@@ -1237,11 +1348,9 @@ class MainWindow(QMainWindow):
         heading = QHBoxLayout()
         heading.setContentsMargins(2, 0, 2, 0)
         heading.setSpacing(d["heading_spacing"])
-        overview = title_label(core.tr("dash.overview"))
-        overview.setStyleSheet("color: #F4F4F6; font-size: 15pt; font-weight: 700;")
-        heading.addWidget(overview)
+        heading.addWidget(title_label(core.tr("dash.overview")))
         heading.addStretch(1)
-        heading.addWidget(QLabel(core.tr("dash.language")))
+        heading.addWidget(field_label(core.tr("dash.language")))
         self.lang_combo = QComboBox()
         self.lang_combo.addItems(core.language_display_names())
         self.lang_combo.setCurrentText(core.language_display_name(core.get_language()))
@@ -1251,65 +1360,49 @@ class MainWindow(QMainWindow):
         heading.addWidget(self.lang_combo)
         root.addLayout(heading)
 
-        # Five equal KPI cards, matching the top strip in the reference.
-        kpi_grid = QGridLayout()
-        kpi_grid.setContentsMargins(0, 0, 0, 0)
-        kpi_grid.setHorizontalSpacing(d["kpi_h_spacing"])
-        kpi_grid.setVerticalSpacing(d["kpi_v_spacing"])
+        # Headline figures as a cardless stat strip: five values divided by
+        # hairlines. No card chrome — here the number itself is the interface.
+        strip = QFrame()
+        strip_layout = QHBoxLayout(strip)
+        strip_layout.setContentsMargins(0, 0, 0, 0)
+        strip_layout.setSpacing(0)
         self.stat_labels: dict[str, QLabel] = {}
-        kpi_specs = (
-            ("a", "TOTAL INVENTORY ITEMS", "▦"),
-            ("active", "ITEMS ON ACTIVE DISPATCH", "↗"),
-            ("receipts", "DISPATCH RECORDS", "▤"),
-            ("categories", "EQUIPMENT CATEGORIES", "◈"),
-            ("units", "TOTAL STOCK UNITS", "◉"),
+        stat_specs = (
+            ("a", core.tr("dash.stat_items"), "violet"),
+            ("active", core.tr("dash.stat_active"), "cyan"),
+            ("receipts", core.tr("dash.stat_receipts"), "amber"),
+            ("categories", core.tr("dash.stat_categories"), "teal"),
+            ("units", core.tr("dash.stat_units"), "rose"),
         )
-        for col, (key, caption, glyph) in enumerate(kpi_specs):
-            card = QFrame()
-            card.setObjectName("dashboardKpiCard")
-            card.setMinimumHeight(d["kpi_min_height"])
-            card.setMaximumHeight(d["kpi_max_height"])
-            card_layout = QHBoxLayout(card)
-            card_layout.setContentsMargins(d["kpi_margin_left"], d["kpi_margin_top"], d["kpi_margin_right"], d["kpi_margin_bottom"])
-            card_layout.setSpacing(d["kpi_spacing"])
-
-            icon = QLabel(glyph)
-            icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            icon.setFixedSize(d["kpi_icon_size"], d["kpi_icon_size"])
-            icon.setStyleSheet(
-                f"color: #EDEDEF; background: #202024; border: 1px solid #3A3A42; "
-                f"border-radius: {d['kpi_icon_radius']}px; font-size: {d['kpi_icon_font_size']}pt; font-weight: 700;"
-            )
-            card_layout.addWidget(icon, 0, Qt.AlignmentFlag.AlignVCenter)
-
-            details = QVBoxLayout()
-            details.setSpacing(2)
+        for col, (key, caption, hue) in enumerate(stat_specs):
+            if col:
+                strip_layout.addWidget(hairline(horizontal=False))
+            cell = QWidget()
+            cell_layout = QVBoxLayout(cell)
+            cell_layout.setContentsMargins(d["kpi_spacing"], 4, d["kpi_spacing"], 4)
+            cell_layout.setSpacing(3)
             value = QLabel("—")
-            value.setStyleSheet(f"color: #F4F4F6; font-size: {d['kpi_value_size']}pt; font-weight: 700;")
+            value.setObjectName("statValue")
+            value.setProperty("hue", hue)
             caption_label = QLabel(caption)
+            caption_label.setObjectName("statCaption")
             caption_label.setWordWrap(True)
-            caption_label.setStyleSheet(
-                f"color: #8B8B93; font-size: {d['kpi_caption_size']}pt; font-weight: 600;"
-            )
-            details.addWidget(value)
-            details.addWidget(caption_label)
-            card_layout.addLayout(details, 1)
+            cell_layout.addWidget(value)
+            cell_layout.addWidget(caption_label)
+            strip_layout.addWidget(cell, 1)
             self.stat_labels[key] = value
-            kpi_grid.addWidget(card, 0, col)
-            kpi_grid.setColumnStretch(col, 1)
-        root.addLayout(kpi_grid)
+        root.addWidget(strip)
+        root.addWidget(hairline())
 
-        # Main monitoring area: map (left, dominant) and three panels (right).
-        main_grid = QGridLayout()
-        main_grid.setContentsMargins(0, 0, 0, 0)
-        main_grid.setHorizontalSpacing(d["main_h_spacing"])
-        main_grid.setVerticalSpacing(d["main_v_spacing"])
+        # Main workspace: the INVENTORY MAP is the dominant plane; a narrow
+        # inspector sits beside it for secondary context. Layout — not cards —
+        # does the dividing. The map widget below is filled by
+        # ``_build_map_workspace()``: either the external map_view widget (when
+        # that module exists) or the built-in placeholder.
+        main = QHBoxLayout()
+        main.setContentsMargins(0, 0, 0, 0)
+        main.setSpacing(d["main_h_spacing"])
 
-        #         # --- INVENTORY MAP panel ------------------------------------
-        # Persistent header ("INVENTORY MAP" + status badge) on top,
-        # and a swappable content widget below that is filled by
-        # ``_build_map_workspace()``: either the external map_view
-        # widget (if that module exists) or the built-in placeholder.
         self._map_frame = QFrame()
         self._map_frame.setObjectName("mapPlaceholder")
         self._map_frame.setMinimumHeight(d["map_min_height"])
@@ -1321,165 +1414,51 @@ class MainWindow(QMainWindow):
         )
         self._map_layout.setSpacing(d["map_spacing"])
         self._build_map_workspace(d)
-        main_grid.addWidget(self._map_frame, 0, 0, 3, 3)
+        main.addWidget(self._map_frame, 1)
 
-        # Right-side panel 1: actual workbook and dispatch figures, no invented ratios.
-        analysis = QGroupBox("INVENTORY ANALYSIS")
-        analysis.setObjectName("dashboardPanel")
-        analysis.setMinimumWidth(d["analysis_min_width"])
-        analysis.setMinimumHeight(d["analysis_min_height"])
-        analysis_layout = QVBoxLayout(analysis)
-        analysis_layout.setContentsMargins(d["analysis_margin_left"], d["analysis_margin_top"], d["analysis_margin_right"], d["analysis_margin_bottom"])
-        analysis_layout.setSpacing(d["analysis_spacing"])
-        self.dashboard_source_value = QLabel("No workbook loaded")
+        # Inspector: workbook context only. It deliberately never repeats the
+        # figures already shown in the stat strip above.
+        inspector = QFrame()
+        inspector.setObjectName("inspectorPanel")
+        inspector.setMinimumWidth(d["analysis_min_width"])
+        inspector.setMaximumWidth(d["analysis_min_width"] + 80)
+        inspector_layout = QVBoxLayout(inspector)
+        inspector_layout.setContentsMargins(
+            d["analysis_margin_left"], d["analysis_margin_top"],
+            d["analysis_margin_right"], d["analysis_margin_bottom"],
+        )
+        inspector_layout.setSpacing(d["analysis_spacing"])
+
+        inspector_heading = QLabel(core.tr("dash.workbook"))
+        inspector_heading.setObjectName("inspectorHeading")
+        inspector_layout.addWidget(inspector_heading)
+
+        self.dashboard_source_value = QLabel(core.tr("dash.no_workbook"))
+        self.dashboard_source_value.setObjectName("inspectorFile")
         self.dashboard_source_value.setWordWrap(True)
-        self.dashboard_source_value.setStyleSheet(
-            "color: #D0D0D5; font-size: 8pt; font-weight: 600;"
-        )
-        source_caption = QLabel("CURRENT WORKING FILE")
-        source_caption.setStyleSheet("color: #A1A1A8; font-size: 7pt; font-weight: 700;")
-        analysis_layout.addWidget(source_caption)
-        analysis_layout.addWidget(self.dashboard_source_value)
-        self.dashboard_analysis_items = QLabel("Inventory items       —")
-        self.dashboard_analysis_active = QLabel("Active dispatch       —")
-        for label in (self.dashboard_analysis_items, self.dashboard_analysis_active):
-            label.setStyleSheet("color: #9A9AA2; font-size: 8pt;")
-            analysis_layout.addWidget(label)
-        main_grid.addWidget(analysis, 0, 3)
+        inspector_layout.addWidget(self.dashboard_source_value)
 
-        # Right-side panel 2: compact live summary.
-        summary = QGroupBox("INVENTORY SUMMARY")
-        summary.setObjectName("dashboardPanel")
-        summary.setMinimumHeight(d["summary_min_height"])
-        summary_layout = QGridLayout(summary)
-        summary_layout.setContentsMargins(d["summary_margin_left"], d["summary_margin_top"], d["summary_margin_right"], d["summary_margin_bottom"])
-        summary_layout.setHorizontalSpacing(d["summary_h_spacing"])
-        summary_layout.setVerticalSpacing(d["summary_v_spacing"])
-        self.dashboard_summary_values: dict[str, QLabel] = {}
-        summary_specs = (
-            ("items", "TOTAL ITEMS"),
-            ("dispatch", "DISPATCHED"),
-            ("records", "RECORDS"),
-            ("categories", "CATEGORIES"),
-        )
-        for i, (key, caption) in enumerate(summary_specs):
-            cell = QVBoxLayout()
-            value = QLabel("—")
-            value.setStyleSheet(f"color: #EDEDEF; font-size: {d['summary_value_size']}pt; font-weight: 700;")
-            label = QLabel(caption)
-            label.setStyleSheet("color: #A1A1A8; font-size: 7pt;")
-            cell.addWidget(value)
-            cell.addWidget(label)
-            summary_layout.addLayout(cell, i // 2, i % 2)
-            self.dashboard_summary_values[key] = value
-        main_grid.addWidget(summary, 1, 3)
+        inspector_layout.addWidget(hairline())
 
-        # Right-side panel 3: empty future module, intentionally no fake percentage.
-        utilization = QGroupBox("STOCK & UTILIZATION")
-        utilization.setObjectName("dashboardPanel")
-        utilization.setMinimumHeight(d["utilization_min_height"])
-        utilization_layout = QVBoxLayout(utilization)
-        utilization_layout.setContentsMargins(d["utilization_margin_left"], d["utilization_margin_top"], d["utilization_margin_right"], d["utilization_margin_bottom"])
-        utilization_layout.setSpacing(d["utilization_spacing"])
-        utilization_note = QLabel(
-            "Utilization indicators will be connected\n"
-            "when stock movement analytics are added."
-        )
-        utilization_note.setWordWrap(True)
-        utilization_note.setStyleSheet("color: #A1A1A8; font-size: 8pt;")
-        utilization_layout.addWidget(utilization_note)
-        main_grid.addWidget(utilization, 2, 3)
+        self.inspector_values: dict[str, QLabel] = {}
+        for key, caption in (("status", core.tr("dash.status")), ("templates", core.tr("dash.saved_templates"))):
+            row = QHBoxLayout()
+            row.setContentsMargins(0, 0, 0, 0)
+            row.setSpacing(8)
+            row_name = QLabel(caption)
+            row_name.setObjectName("inspectorKey")
+            row_value = QLabel("—")
+            row_value.setObjectName("inspectorValue")
+            row_value.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            row.addWidget(row_name)
+            row.addStretch(1)
+            row.addWidget(row_value)
+            inspector_layout.addLayout(row)
+            self.inspector_values[key] = row_value
 
-        main_grid.setColumnStretch(0, 1)
-        main_grid.setColumnStretch(1, 1)
-        main_grid.setColumnStretch(2, 1)
-        main_grid.setColumnStretch(3, 1)
-        main_grid.setRowStretch(0, 1)
-        main_grid.setRowStretch(1, 1)
-        main_grid.setRowStretch(2, 1)
-
-        # Four compact overview tiles sit below the map, while the right column
-        # receives its own fourth information panel, matching the reference grid.
-        overview_grid = QGridLayout()
-        overview_grid.setContentsMargins(0, 0, 0, 0)
-        overview_grid.setHorizontalSpacing(d["overview_h_spacing"])
-        overview_grid.setVerticalSpacing(d["overview_v_spacing"])
-        self.dashboard_overview_values: dict[str, QLabel] = {}
-        overview_specs = (
-            ("inventory", "INVENTORY OVERVIEW", "—"),
-            ("dispatch", "DISPATCH OVERVIEW", "—"),
-            ("templates", "TEMPLATES OVERVIEW", "—"),
-            ("history", "HISTORY OVERVIEW", "—"),
-        )
-        for col, (key, caption, initial) in enumerate(overview_specs):
-            tile = QFrame()
-            tile.setObjectName("dashboardKpiCard")
-            tile.setMinimumHeight(d["overview_min_height"])
-            tile_layout = QVBoxLayout(tile)
-            tile_layout.setContentsMargins(d["overview_margin_left"], d["overview_margin_top"], d["overview_margin_right"], d["overview_margin_bottom"])
-            tile_layout.setSpacing(2)
-            title = QLabel(caption)
-            title.setStyleSheet("color: #A1A1A8; font-size: 7pt; font-weight: 700;")
-            value = QLabel(initial)
-            value.setStyleSheet(f"color: #F4F4F6; font-size: {d['overview_value_size']}pt; font-weight: 700;")
-            tile_layout.addWidget(title)
-            tile_layout.addWidget(value)
-            overview_grid.addWidget(tile, 0, col)
-            overview_grid.setColumnStretch(col, 1)
-            self.dashboard_overview_values[key] = value
-        main_grid.addLayout(overview_grid, 3, 0, 1, 3)
-
-        benefits = QGroupBox("OPERATIONAL BENEFITS")
-        benefits.setObjectName("dashboardPanel")
-        benefits.setMinimumHeight(d["benefits_min_height"])
-        benefits_layout = QVBoxLayout(benefits)
-        benefits_layout.setContentsMargins(d["benefits_margin_left"], d["benefits_margin_top"], d["benefits_margin_right"], d["benefits_margin_bottom"])
-        benefits_note = QLabel(
-            "Dispatch and stock efficiency indicators\n"
-            "will be added when analytics are implemented."
-        )
-        benefits_note.setWordWrap(True)
-        benefits_note.setStyleSheet("color: #A1A1A8; font-size: 7.5pt;")
-        benefits_layout.addWidget(benefits_note)
-        main_grid.addWidget(benefits, 3, 3)
-        root.addLayout(main_grid)
-
-        # Four empty chart panels matching the reference's bottom analytics row.
-        # These are deliberate placeholders; they do not fabricate chart values.
-        charts_grid = QGridLayout()
-        charts_grid.setContentsMargins(0, 0, 0, 0)
-        charts_grid.setHorizontalSpacing(d["charts_h_spacing"])
-        charts_grid.setVerticalSpacing(d["charts_v_spacing"])
-        chart_specs = (
-            ("INVENTORY INFORMATION", "Inventory movement and stock history will be shown here."),
-            ("DISPATCH ACTIVITY", "Dispatch activity chart will be connected here."),
-            ("EQUIPMENT DISTRIBUTION", "Category distribution chart will be connected here."),
-            ("INVENTORY TRENDS", "Inventory trend analysis will be shown here."),
-        )
-        for col, (caption, description) in enumerate(chart_specs):
-            chart_panel = QGroupBox(caption)
-            chart_panel.setObjectName("dashboardPanel")
-            chart_panel.setMinimumHeight(d["charts_min_height"])
-            chart_layout = QVBoxLayout(chart_panel)
-            chart_layout.setContentsMargins(10, 20, 10, 10)
-            chart_layout.setSpacing(6)
-            empty = QLabel("◇")
-            empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            empty.setStyleSheet("color: #EDEDEF; font-size: 20pt;")
-            chart_layout.addWidget(empty)
-            note = QLabel("NO CHART DATA")
-            note.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            note.setStyleSheet("color: #C4C4C8; font-size: 8pt; font-weight: 700;")
-            chart_layout.addWidget(note)
-            detail = QLabel(description)
-            detail.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            detail.setWordWrap(True)
-            detail.setStyleSheet("color: #A1A1A8; font-size: 7pt;")
-            chart_layout.addWidget(detail)
-            charts_grid.addWidget(chart_panel, 0, col)
-            charts_grid.setColumnStretch(col, 1)
-        root.addLayout(charts_grid)
-        root.addStretch(1)
+        inspector_layout.addStretch(1)
+        main.addWidget(inspector, 0)
+        root.addLayout(main, 1)
 
     # ------------------------------------------------------- inventory map
     def _build_map_workspace(self, d: dict) -> None:
@@ -1487,22 +1466,22 @@ class MainWindow(QMainWindow):
         # --- Header (persistent) ---
         map_header = QHBoxLayout()
         map_dot = QLabel("●")
-        map_dot.setStyleSheet("color: #EDEDEF; font-size: 10pt;")
+        map_dot.setStyleSheet(f"color: {V_VIOLET}; font-size: 9pt;")
         map_header.addWidget(map_dot)
-        map_title_bar = QLabel("INVENTORY MAP")
-        map_title_bar.setStyleSheet("color: #D0D0D5; font-size: 9pt; font-weight: 700;")
+        map_title_bar = QLabel(core.tr("map.title"))
+        map_title_bar.setStyleSheet(f"color: {TEXT_2}; font-size: 8pt; font-weight: 700; letter-spacing: 1px;")
         map_header.addWidget(map_title_bar)
         map_header.addStretch(1)
-        self._map_status_label = QLabel("MAP MODULE • CHECKING")
+        self._map_status_label = QLabel(core.tr("map.checking"))
         self._map_status_label.setStyleSheet(
-            "color: #6E6E76; font-size: 7pt; font-weight: 600;"
+            f"color: {TEXT_3}; font-size: 7pt; font-weight: 600;"
         )
         map_header.addWidget(self._map_status_label)
 
         # Full-screen toggle for the 3D map (opens the map in its own window).
         self._map_fullscreen_btn = QPushButton("⛶")
         self._map_fullscreen_btn.setObjectName("mapFullscreenBtn")
-        self._map_fullscreen_btn.setToolTip("Full screen")
+        self._map_fullscreen_btn.setToolTip(core.tr("map.fullscreen"))
         self._map_fullscreen_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._map_fullscreen_btn.setFixedSize(26, 22)
         self._map_fullscreen_btn.clicked.connect(self.toggle_map_fullscreen)
@@ -1511,7 +1490,7 @@ class MainWindow(QMainWindow):
 
         line = QFrame()
         line.setFrameShape(QFrame.Shape.HLine)
-        line.setStyleSheet("color: #26262A;")
+        line.setStyleSheet(f"color: {LINE};")
         self._map_layout.addWidget(line)
 
         # --- Swappable content area ---
@@ -1554,9 +1533,9 @@ class MainWindow(QMainWindow):
                     self._map_content_layout.addWidget(widget)
                     self._map_widget = widget
                     self._map_module = module
-                    self._map_status_label.setText("MAP MODULE • ACTIVE")
+                    self._map_status_label.setText(core.tr("map.active"))
                     self._map_status_label.setStyleSheet(
-                        "color: #EDEDEF; font-size: 7pt; font-weight: 600;"
+                        f"color: {V_GREEN}; font-size: 7pt; font-weight: 600;"
                     )
                     self._map_fullscreen_btn.setEnabled(True)
                     return
@@ -1565,9 +1544,9 @@ class MainWindow(QMainWindow):
 
         # Fallback: built-in placeholder.
         self._build_map_placeholder(self.sizing_section("dashboard"))
-        self._map_status_label.setText("MAP MODULE • RESERVED")
+        self._map_status_label.setText(core.tr("map.reserved"))
         self._map_status_label.setStyleSheet(
-            "color: #6E6E76; font-size: 7pt; font-weight: 600;"
+            f"color: {V_AMBER}; font-size: 7pt; font-weight: 600;"
         )
         self._map_fullscreen_btn.setEnabled(False)
 
@@ -1583,27 +1562,23 @@ class MainWindow(QMainWindow):
         map_icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
         map_icon.setFixedSize(d["map_icon_size"], d["map_icon_size"])
         map_icon.setStyleSheet(
-            "color: #EDEDEF; font-size: 32pt; background: #202024; "
-            "border: 1px solid #3A3A42; border-radius: 22px;"
+            f"color: {TEXT_2}; font-size: 32pt; background: {SURFACE_3}; "
+            "border: none; border-radius: 0;"
         )
         holder_layout.addWidget(map_icon, 0, Qt.AlignmentFlag.AlignHCenter)
 
-        map_title = QLabel("INTERACTIVE EQUIPMENT MAP")
+        map_title = QLabel(core.tr("map.placeholder_title"))
         map_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         map_title.setStyleSheet(
-            f"color: #F4F4F6; font-size: {d['map_title_size']}pt; font-weight: 700;"
+            f"color: {TEXT}; font-size: {d['map_title_size']}pt; font-weight: 700;"
         )
         holder_layout.addWidget(map_title)
 
-        map_hint = QLabel(
-            "3D map workspace reserved — no map_view.py module found.\n"
-            "Add map_view.py next to this file exposing\n"
-            "create_map_widget(parent) to render test_unit/render.html here."
-        )
+        map_hint = QLabel(core.tr("map.placeholder_hint"))
         map_hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
         map_hint.setWordWrap(True)
         map_hint.setStyleSheet(
-            f"color: #A1A1A8; font-size: {d['map_hint_size']}pt;"
+            f"color: {TEXT_3}; font-size: {d['map_hint_size']}pt;"
         )
         holder_layout.addWidget(map_hint)
         holder_layout.addStretch(1)
@@ -1646,7 +1621,7 @@ class MainWindow(QMainWindow):
     def _open_map_fullscreen(self) -> None:
         """Show a dedicated full-screen window hosting its own map widget."""
         dialog = QDialog(self)
-        dialog.setWindowTitle("INVENTORY MAP")
+        dialog.setWindowTitle(core.tr("map.title"))
         dialog.setModal(False)
         dialog_layout = QVBoxLayout(dialog)
         dialog_layout.setContentsMargins(0, 0, 0, 0)
@@ -1657,14 +1632,14 @@ class MainWindow(QMainWindow):
         bar_layout = QHBoxLayout(bar)
         bar_layout.setContentsMargins(14, 8, 10, 8)
         bar_layout.setSpacing(8)
-        title = QLabel("INVENTORY MAP · FULL SCREEN")
-        title.setStyleSheet("color: #F4F4F6; font-size: 9pt; font-weight: 700;")
+        title = QLabel(core.tr("map.fullscreen_title"))
+        title.setStyleSheet(f"color: {TEXT}; font-size: 9pt; font-weight: 700;")
         bar_layout.addWidget(title)
         bar_layout.addStretch(1)
-        hint = QLabel("Press Esc to exit")
-        hint.setStyleSheet("color: #6E6E76; font-size: 8pt;")
+        hint = QLabel(core.tr("map.esc_hint"))
+        hint.setStyleSheet(f"color: {TEXT_3}; font-size: 8pt;")
         bar_layout.addWidget(hint)
-        exit_btn = QPushButton("✕  Exit")
+        exit_btn = QPushButton(core.tr("map.exit"))
         exit_btn.setObjectName("mapFullscreenExit")
         exit_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         exit_btn.clicked.connect(dialog.reject)
@@ -1678,9 +1653,9 @@ class MainWindow(QMainWindow):
             except Exception:
                 traceback.print_exc()
         if widget is None:
-            widget = QLabel("The 3D map module is not available.")
+            widget = QLabel(core.tr("map.unavailable"))
             widget.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            widget.setStyleSheet("color: #8B8B93;")
+            widget.setStyleSheet(f"color: {TEXT_3};")
             widget.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         dialog_layout.addWidget(widget, 1)
 
@@ -1708,19 +1683,21 @@ class MainWindow(QMainWindow):
         layout.addWidget(title_label(core.tr("inv.title_a")))
 
         toolbar = QHBoxLayout()
-        toolbar.addWidget(QLabel(core.tr("inv.search")))
+        toolbar.addWidget(field_label(core.tr("inv.search")))
         self.inv_search = QLineEdit()
         self.inv_search.setMinimumWidth(inv["search_min_width"])
         self.inv_search.textChanged.connect(lambda _t: self.refresh_inventory_table())
         toolbar.addWidget(self.inv_search)
         toolbar.addStretch(1)
-        for text, slot in (
-            (core.tr("inv.save_copy"), self.save_inventory),
-            (core.tr("inv.delete"), self.delete_item),
-            (core.tr("inv.edit"), self.edit_item),
-            (core.tr("inv.add"), self.add_item),
+        for text, slot, variant in (
+            (core.tr("inv.save_copy"), self.save_inventory, ""),
+            (core.tr("inv.delete"), self.delete_item, "danger"),
+            (core.tr("inv.edit"), self.edit_item, ""),
+            (core.tr("inv.add"), self.add_item, "success"),
         ):
             button = QPushButton(text)
+            if variant:
+                button.setProperty("variant", variant)
             button.clicked.connect(slot)
             toolbar.addWidget(button)
         layout.addLayout(toolbar)
@@ -1734,8 +1711,8 @@ class MainWindow(QMainWindow):
             ("type", core.tr("col.type"), 105),
             ("description", core.tr("col.description"), 360),
             ("stock", core.tr("col.stock"), 75),
-            ("location", core.tr("col.location"), 120),
-            ("new_qty", core.tr("col.new_qty"), 100),
+            ("location", core.tr("col.location"), 150),
+            ("new_qty", core.tr("col.new_qty"), 105),
             ("state", core.tr("col.state"), 160),
         ]
         self.inventory_table = QTableWidget(0, len(columns))
@@ -1746,6 +1723,7 @@ class MainWindow(QMainWindow):
         self.inventory_table.verticalHeader().setVisible(False)
         self.inventory_table.setAlternatingRowColors(True)
         header = self.inventory_table.horizontalHeader()
+        header.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         for index, (_key, _label, width) in enumerate(columns):
             self.inventory_table.setColumnWidth(index, width)
         header.setSectionResizeMode(len(columns) - 1, QHeaderView.ResizeMode.Stretch)
@@ -1761,7 +1739,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(title_label(core.tr("disp.title")))
 
         top = QHBoxLayout()
-        top.addWidget(QLabel(core.tr("disp.template")))
+        top.addWidget(field_label(core.tr("disp.template")))
         self.template_combo = QComboBox()
         self.template_combo.setMinimumWidth(disp["template_min_width"])
         self.template_combo.currentIndexChanged.connect(lambda _i: self._on_template_change())
@@ -1778,9 +1756,9 @@ class MainWindow(QMainWindow):
 
         addbox = QGroupBox(core.tr("disp.addbox"))
         add_layout = QGridLayout(addbox)
-        add_layout.addWidget(QLabel(core.tr("disp.equipment")), 0, 0)
-        add_layout.addWidget(QLabel(core.tr("disp.quantity")), 0, 1)
-        add_layout.addWidget(QLabel(core.tr("disp.observations")), 0, 2, 1, 2)
+        add_layout.addWidget(field_label(core.tr("disp.equipment")), 0, 0)
+        add_layout.addWidget(field_label(core.tr("disp.quantity")), 0, 1)
+        add_layout.addWidget(field_label(core.tr("disp.observations")), 0, 2, 1, 2)
 
         self.item_search = SearchLineEdit(self)
         self.item_search.textChanged.connect(self._on_item_search_changed)
@@ -1812,13 +1790,13 @@ class MainWindow(QMainWindow):
         layout.addWidget(addbox)
 
         dcols = [
-            ("name", core.tr("dcol.name"), 330),
+            ("name", core.tr("dcol.name"), 300),
             ("brand", core.tr("dcol.brand"), 110),
-            ("category", core.tr("dcol.category"), 170),
-            ("location", core.tr("dcol.location"), 110),
-            ("available", core.tr("dcol.available"), 105),
-            ("qty", core.tr("dcol.qty"), 85),
-            ("remaining", core.tr("dcol.remaining"), 125),
+            ("category", core.tr("dcol.category"), 175),
+            ("location", core.tr("dcol.location"), 115),
+            ("available", core.tr("dcol.available"), 150),
+            ("qty", core.tr("dcol.qty"), 110),
+            ("remaining", core.tr("dcol.remaining"), 175),
             ("note", core.tr("dcol.note"), 180),
         ]
         self.dispatch_tree = QTableWidget(0, len(dcols))
@@ -1827,6 +1805,9 @@ class MainWindow(QMainWindow):
         self.dispatch_tree.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.dispatch_tree.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.dispatch_tree.verticalHeader().setVisible(False)
+        self.dispatch_tree.horizontalHeader().setDefaultAlignment(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+        )
         for index, (_k, _l, width) in enumerate(dcols):
             self.dispatch_tree.setColumnWidth(index, width)
         self.dispatch_tree.horizontalHeader().setSectionResizeMode(len(dcols) - 1, QHeaderView.ResizeMode.Stretch)
@@ -1847,9 +1828,11 @@ class MainWindow(QMainWindow):
             buttons.addWidget(button)
         buttons.addStretch(1)
         clear = QPushButton(core.tr("disp.clear"))
+        clear.setProperty("variant", "danger")
         clear.clicked.connect(self.clear_dispatch)
         buttons.addWidget(clear)
         remove = QPushButton(core.tr("disp.remove_line"))
+        remove.setProperty("variant", "danger")
         remove.clicked.connect(self.remove_dispatch_line)
         buttons.addWidget(remove)
         layout.addLayout(buttons)
@@ -1989,33 +1972,46 @@ class MainWindow(QMainWindow):
         layout.addWidget(title_label(core.tr("tpl.title")))
 
         body = QHBoxLayout()
+        body.setContentsMargins(0, 0, 0, 0)
+        body.setSpacing(tpl["spacing"])
         left = QVBoxLayout()
-        left.addWidget(QLabel(core.tr("tpl.list")))
+        left.setContentsMargins(0, 0, 0, 0)
+        left.setSpacing(tpl["spacing"])
+        list_label = QLabel(core.tr("tpl.list"))
+        list_label.setObjectName("fieldLabel")
+        left.addWidget(list_label)
         self.template_list = QListWidget()
         self.template_list.setMinimumWidth(tpl["list_min_width"])
         self.template_list.currentRowChanged.connect(lambda _r: self._load_template_into_editor())
         left.addWidget(self.template_list, 1)
-        for text, slot in (
-            (core.tr("tpl.new"), self._new_template),
-            (core.tr("tpl.duplicate"), self._duplicate_template),
-            (core.tr("tpl.delete"), self._delete_template),
+        for text, slot, variant in (
+            (core.tr("tpl.new"), self._new_template, "success"),
+            (core.tr("tpl.duplicate"), self._duplicate_template, ""),
+            (core.tr("tpl.delete"), self._delete_template, "danger"),
         ):
             button = QPushButton(text)
+            if variant:
+                button.setProperty("variant", variant)
             button.clicked.connect(slot)
             left.addWidget(button)
-        left.addWidget(QLabel(core.tr("tpl.new_base")))
+        left.addWidget(field_label(core.tr("tpl.new_base")))
         base_row = QHBoxLayout()
+        base_row.setSpacing(tpl["spacing"])
         for lang in core.DEFAULT_TEMPLATE_LANGS:
             button = QPushButton(lang.upper())
             button.clicked.connect(lambda _c=False, l=lang: self._new_template_from_base(l))
             base_row.addWidget(button)
         left.addLayout(base_row)
-        body.addLayout(left)
+        body.addLayout(left, 0)
 
         scroll = QScrollArea()
+        scroll.setObjectName("editorScroll")
         scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
         editor = QWidget()
         editor_layout = QVBoxLayout(editor)
+        editor_layout.setContentsMargins(14, 12, 14, 12)
+        editor_layout.setSpacing(7)
         self.tpl_widgets: dict[str, Any] = {}
         self._tpl_entry(editor_layout, "tpl.name", "name")
         self._tpl_entry(editor_layout, "tpl.doc_title", "title")
@@ -2025,12 +2021,12 @@ class MainWindow(QMainWindow):
         self._tpl_text(editor_layout, "tpl.signatures", "signatures", 3)
         self._tpl_text(editor_layout, "tpl.meta_fields", "meta_fields", 6)
         hint = QLabel(core.tr("tpl.meta_hint", keys=", ".join(core.DISPATCH_META_KEYS)))
-        hint.setStyleSheet("color: #8B8B93;")
+        hint.setStyleSheet(f"color: {TEXT_3};")
         hint.setWordWrap(True)
         editor_layout.addWidget(hint)
         self._tpl_text(editor_layout, "tpl.columns", "columns", 9)
         hint2 = QLabel(core.tr("tpl.columns_hint", keys=", ".join(core.DISPATCH_COLUMN_KEYS)))
-        hint2.setStyleSheet("color: #8B8B93;")
+        hint2.setStyleSheet(f"color: {TEXT_3};")
         hint2.setWordWrap(True)
         editor_layout.addWidget(hint2)
         save = mark_primary(QPushButton(core.tr("tpl.save")))
@@ -2047,13 +2043,17 @@ class MainWindow(QMainWindow):
             self._load_template_into_editor()
 
     def _tpl_entry(self, parent, label_key: str, key: str) -> None:
-        parent.addWidget(QLabel(core.tr(label_key)))
+        label = QLabel(core.tr(label_key))
+        label.setObjectName("fieldLabel")
+        parent.addWidget(label)
         edit = QLineEdit()
         parent.addWidget(edit)
         self.tpl_widgets[key] = edit
 
     def _tpl_text(self, parent, label_key: str, key: str, height: int) -> None:
-        parent.addWidget(QLabel(core.tr(label_key)))
+        label = QLabel(core.tr(label_key))
+        label.setObjectName("fieldLabel")
+        parent.addWidget(label)
         text = QPlainTextEdit()
         text.setFixedHeight(height * 22)
         parent.addWidget(text)
@@ -2231,6 +2231,9 @@ class MainWindow(QMainWindow):
         self.history_tree.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.history_tree.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.history_tree.verticalHeader().setVisible(False)
+        self.history_tree.horizontalHeader().setDefaultAlignment(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+        )
         for index, (_k, _l, width) in enumerate(hcols):
             self.history_tree.setColumnWidth(index, width)
         self.history_tree.horizontalHeader().setSectionResizeMode(len(hcols) - 1, QHeaderView.ResizeMode.Stretch)
@@ -2246,17 +2249,17 @@ class MainWindow(QMainWindow):
         heading.addWidget(title_label(core.tr("chart.heading")))
         heading.addStretch(1)
         self.charts_loading = QLabel("")
-        self.charts_loading.setStyleSheet("color: #8B8B93;")
+        self.charts_loading.setStyleSheet(f"color: {TEXT_3};")
         heading.addWidget(self.charts_loading)
         layout.addLayout(heading)
 
         controls = QHBoxLayout()
-        controls.addWidget(QLabel(core.tr("chart.filter_brand")))
+        controls.addWidget(field_label(core.tr("chart.filter_brand")))
         self.chart_brand_combo = QComboBox()
         self.chart_brand_combo.addItem(core.tr("chart.filter_all"))
         self.chart_brand_combo.currentIndexChanged.connect(lambda _i: self.refresh_charts())
         controls.addWidget(self.chart_brand_combo)
-        controls.addWidget(QLabel(core.tr("chart.filter_category")))
+        controls.addWidget(field_label(core.tr("chart.filter_category")))
         self.chart_cat_combo = QComboBox()
         self.chart_cat_combo.addItem(core.tr("chart.filter_all"))
         self.chart_cat_combo.currentIndexChanged.connect(lambda _i: self.refresh_charts())
@@ -2281,7 +2284,7 @@ class MainWindow(QMainWindow):
 
         if FigureCanvas is None:
             message = QLabel(core.tr("chart.needs_matplotlib"))
-            message.setStyleSheet("color: #EDEDEF;")
+            message.setStyleSheet(f"color: {TEXT_2};")
             message.setWordWrap(True)
             layout.addWidget(message)
             self.pie_panel = self.bar_panel = self.multi_panel = None
@@ -2289,6 +2292,9 @@ class MainWindow(QMainWindow):
             return
 
         body = QGridLayout()
+        body.setContentsMargins(0, 0, 0, 0)
+        body.setHorizontalSpacing(ch["spacing"])
+        body.setVerticalSpacing(ch["spacing"])
         figsize = (ch["fig_width"], ch["fig_height"])
         self.pie_panel = ChartPanel(RETRO["bg"], figsize=figsize, dpi=ch["dpi"])
         self.bar_panel = ChartPanel(RETRO["bg"], figsize=figsize, dpi=ch["dpi"])
@@ -2296,8 +2302,10 @@ class MainWindow(QMainWindow):
         body.addWidget(self.pie_panel, 0, 0)
         body.addWidget(self.bar_panel, 0, 1)
         body.addWidget(self.multi_panel, 1, 0, 1, 2)
-        body.setColumnStretch(0, 1)
-        body.setColumnStretch(1, 1)
+        # Give the bar/multi panels more room than the pie so no panel reads as
+        # a mostly empty box.
+        body.setColumnStretch(0, 2)
+        body.setColumnStretch(1, 3)
         body.setRowStretch(0, 1)
         body.setRowStretch(1, 1)
         layout.addLayout(body, 1)
@@ -2403,22 +2411,29 @@ class MainWindow(QMainWindow):
             fig.subplots_adjust(left=0.02, right=0.98, top=0.88, bottom=0.12)
             panel.canvas.draw_idle()
             return
-        brands = list(counts.keys())
-        values = [counts[b] for b in brands]
+        # Keep the pie legible: draw the leading brands and fold the long tail
+        # into a single slice instead of dozens of unreadable slivers.
+        ordered = sorted(counts.items(), key=lambda kv: kv[1], reverse=True)
+        head, tail = ordered[:8], ordered[8:]
+        if tail:
+            other = core.tr("chart.other")
+            head = head + [(other, sum(value for _brand, value in tail))]
+        brands = [brand for brand, _value in head]
+        values = [value for _brand, value in head]
         total = sum(values) or 1
         colors = [RETRO["palette"][i % len(RETRO["palette"])] for i in range(len(brands))]
         wedges, _texts, autotexts = ax.pie(
             values, colors=colors, startangle=90, counterclock=False,
             wedgeprops={"edgecolor": RETRO["ink"], "linewidth": 1.1},
-            autopct=lambda p: f"{p:.0f}%",
+            autopct=lambda p: f"{p:.0f}%" if p >= 4 else "",
             textprops={"color": RETRO["ink"], "fontsize": 7, "fontfamily": "sans-serif"},
         )
         for at in autotexts:
             at.set_color(RETRO["ink"])
             at.set_fontsize(7)
-        labels = [f"{b} ({counts[b]})" for b in brands]
+        labels = [f"{brand} ({value})" for brand, value in head]
         leg = ax.legend(wedges, labels, title=core.tr("chart.legend_brand"), loc="upper center",
-                        bbox_to_anchor=(0.5, -0.02), ncol=2 if len(labels) <= 8 else 3, fontsize=7)
+                        bbox_to_anchor=(0.5, -0.02), ncol=2 if len(labels) <= 6 else 3, fontsize=7)
         retro_style_legend(leg)
         if leg.get_title():
             leg.get_title().set_color(RETRO["ink"])
@@ -2438,7 +2453,7 @@ class MainWindow(QMainWindow):
         if panel is self.pie_panel:
             self._chart_export_data["pie"] = (
                 ["Brand", "Count", "Percent"],
-                [[b, counts[b], round(counts[b] * 100.0 / total, 2)] for b in brands],
+                [[brand, value, round(value * 100.0 / total, 2)] for brand, value in head],
             )
         fig.subplots_adjust(left=0.02, right=0.98, top=0.9, bottom=0.22)
         panel.canvas.draw_idle()
@@ -2526,7 +2541,7 @@ class MainWindow(QMainWindow):
                               edgecolors=RETRO["ink"], linewidths=0.8, alpha=0.9, zorder=3, label=brand)
             collections.append((coll, by_brand[brand]))
         ax.set_yticks(range(len(types)))
-        ax.set_yticklabels(types, fontsize=8, fontfamily="sans-serif")
+        ax.set_yticklabels(types, fontsize=7, fontfamily="sans-serif")
         ax.set_xlabel(core.tr("chart.axis_stock"), color=RETRO["ink"], fontsize=8, fontfamily="sans-serif")
         ax.set_ylabel(core.tr("chart.axis_type"), color=RETRO["ink"], fontsize=8, fontfamily="sans-serif")
         ax.set_ylim(-0.8, len(types) - 0.2)
@@ -2769,12 +2784,14 @@ class MainWindow(QMainWindow):
     def _update_dirty_state(self) -> None:
         if not hasattr(self, "dirty_label"):
             return
+        # The tag is only shown while there is something to save, so the app bar
+        # stays quiet during read-only browsing.
         if self.has_unsaved_changes:
-            self.dirty_label.setText(core.tr("bar.unsaved"))
-            self.dirty_label.setStyleSheet("color: #EDEDEF;")
+            self.dirty_label.setText("● " + core.tr("bar.unsaved"))
+            self.dirty_label.show()
         else:
-            self.dirty_label.setText(core.tr("bar.no_changes"))
-            self.dirty_label.setStyleSheet("color: #8B8B93;")
+            self.dirty_label.clear()
+            self.dirty_label.hide()
 
     def _mark_dirty(self) -> None:
         self.has_unsaved_changes = True
@@ -3414,49 +3431,26 @@ class MainWindow(QMainWindow):
             if key in self.stat_labels:
                 self.stat_labels[key].setText("—" if value is None else f"{value:,}")
 
-        if hasattr(self, "dashboard_analysis_items"):
-            self.dashboard_analysis_items.setText(f"Inventory items       {item_count:,}")
-            self.dashboard_analysis_active.setText(f"Active dispatch       {active:,}")
-
-        if hasattr(self, "dashboard_summary_values"):
-            summary_values = {
-                "items": item_count if self.inv_a else None,
-                "dispatch": active,
-                "records": len(self.history),
-                "categories": categories,
-            }
-            for key, value in summary_values.items():
-                self.dashboard_summary_values[key].setText(
-                    "—" if value is None else f"{value:,}"
-                )
-
-        if hasattr(self, "dashboard_overview_values"):
-            self.dashboard_overview_values["inventory"].setText(
-                f"{item_count:,} items" if self.inv_a else "No workbook"
+        if hasattr(self, "inspector_values"):
+            self.inspector_values["status"].setText(
+                core.tr("dash.connected") if self.inv_a else core.tr("dash.awaiting")
             )
-            self.dashboard_overview_values["dispatch"].setText(f"{active:,} active")
-            self.dashboard_overview_values["templates"].setText(f"{len(self.templates):,} templates")
-            self.dashboard_overview_values["history"].setText(f"{len(self.history):,} records")
+            self.inspector_values["templates"].setText(f"{len(self.templates):,}")
 
         if hasattr(self, "dashboard_source_value"):
             current_path = self.working_paths.get("A", "")
             self.dashboard_source_value.setText(
-                Path(current_path).name if current_path else "No workbook loaded"
+                Path(current_path).name if current_path else core.tr("dash.no_workbook")
             )
 
         if hasattr(self, "header_status"):
             self.header_status.setText(
-                "●  WORKBOOK CONNECTED" if self.inv_a else "●  AWAITING WORKBOOK"
+                ("●  " + core.tr("header.connected")) if self.inv_a
+                else ("○  " + core.tr("header.awaiting"))
             )
-            self.header_status.setStyleSheet(
-                "color: #EDEDEF; font-size: 8pt; font-weight: 700; "
-                "padding: 7px 11px; background: #202024; border: 1px solid #3A3A42; "
-                "border-radius: 8px;"
-                if self.inv_a else
-                "color: #EDEDEF; font-size: 8pt; font-weight: 700; "
-                "padding: 7px 11px; background: #191920; border: 1px solid #3A3A42; "
-                "border-radius: 8px;"
-            )
+            self.header_status.setProperty("state", "connected" if self.inv_a else "awaiting")
+            self.header_status.style().unpolish(self.header_status)
+            self.header_status.style().polish(self.header_status)
 
     # ------------------------------------------------------------------- i18n
     def _on_language_change(self, _index: int) -> None:

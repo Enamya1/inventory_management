@@ -1,0 +1,1822 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3D Inventory Map Maker</title>
+<style>
+  :root{
+    --bg:#0b0f17; --panel:#111a28; --line:#22304a; --text:#e6edf7;
+    --muted:#8ea3bf; --accent:#3b82f6; --danger:#ef4444;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%; margin:0}
+  body{
+    background:var(--bg); color:var(--text);
+    font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    font-size:13px; overflow:hidden; display:flex; flex-direction:column;
+  }
+  #topbar{
+    display:flex; align-items:center; gap:8px; padding:8px 12px;
+    background:var(--panel); border-bottom:1px solid var(--line); flex-wrap:wrap; z-index:10;
+  }
+  .brand{font-weight:700; letter-spacing:.5px; margin-right:10px; color:#7dd3fc}
+  button{
+    background:#1b2739; color:var(--text); border:1px solid var(--line);
+    padding:6px 11px; border-radius:6px; cursor:pointer; font-size:12px; font-family:inherit;
+    white-space:nowrap; transition:background .15s;
+  }
+  button:hover{background:#243349}
+  button.active{background:var(--accent); border-color:var(--accent); color:#fff}
+  button.primary{background:#2563eb; border-color:#2563eb}
+  button.primary:hover{background:#1d4ed8}
+  button.danger{background:#3a1a1a; border-color:#7f1d1d; color:#fca5a5; width:100%; margin-top:10px}
+  button.danger:hover{background:#4c1d1d}
+  .spacer{flex:1}
+  label.chk{display:flex; align-items:center; gap:5px; color:var(--muted); cursor:pointer; user-select:none}
+  #status{color:var(--muted); font-size:11px; padding:0 6px}
+  #stage{flex:1; display:flex; min-height:0}
+  #viewport{flex:1; min-width:0; position:relative; background:#0b0f17}
+  #viewport canvas{display:block; width:100%; height:100%}
+  #panel{
+    width:300px; background:var(--panel); border-left:1px solid var(--line);
+    padding:12px; overflow-y:auto; flex-shrink:0;
+  }
+  #panel h2{font-size:11px; text-transform:uppercase; letter-spacing:1.2px; color:var(--muted); margin:0 0 12px}
+  .fld{display:flex; flex-direction:column; gap:3px; margin-bottom:9px}
+  .fld span{font-size:11px; color:var(--muted)}
+  input[type=text],input[type=number],select{
+    background:#0d1622; border:1px solid var(--line); color:var(--text);
+    padding:5px 7px; border-radius:5px; font-size:12px; width:100%; font-family:inherit;
+  }
+  input:focus,select:focus{outline:none; border-color:var(--accent)}
+  input[type=color]{width:100%; height:28px; padding:0; border:1px solid var(--line); background:#0d1622; border-radius:5px; cursor:pointer}
+  input[type=color]:disabled{opacity:0.55; cursor:not-allowed}
+  input[readonly]{opacity:0.85; cursor:default}
+  .grid3{display:grid; grid-template-columns:1fr 1fr 1fr; gap:7px}
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:9px}
+  .muted{color:var(--muted); line-height:1.6; font-size:12px}
+  .badge{display:inline-block; padding:2px 9px; border-radius:999px; font-size:10px; font-weight:700; letter-spacing:1px; margin-bottom:12px}
+  .badge.shelf{background:#1e3a8a; color:#93c5fd}
+  .badge.item{background:#78350f; color:#fcd34d}
+  .modes{display:flex; gap:4px; margin-bottom:12px}
+  .modes button{flex:1; padding:5px 4px; font-size:11px}
+  #toast{
+    position:fixed; bottom:18px; left:50%; transform:translate(-50%,20px);
+    background:#1b2739; border:1px solid var(--line); padding:9px 16px; border-radius:8px;
+    opacity:0; pointer-events:none; transition:.25s ease; font-size:12px; z-index:99;
+  }
+  #toast.show{opacity:1; transform:translate(-50%,0)}
+
+  .level-row{
+    display:grid; grid-template-columns:32px 1fr 72px; gap:6px;
+    align-items:center; margin-bottom:6px;
+  }
+  .level-row .lvl-idx{
+    font-size:11px; color:var(--muted); font-weight:600; text-align:center;
+  }
+  .level-row input{padding:4px 6px; font-size:12px}
+
+  .group-row{
+    display:grid; grid-template-columns:1fr 64px 32px; gap:6px;
+    align-items:center; margin-bottom:6px;
+  }
+  .group-row input{padding:4px 6px; font-size:12px}
+  .group-row .grp-del{
+    background:#3a1a1a; border:1px solid #7f1d1d; color:#fca5a5;
+    padding:4px 0; font-size:12px; border-radius:5px; width:32px;
+  }
+  .group-row .grp-del:hover{background:#4c1d1d}
+
+  dialog{
+    background:var(--panel); color:var(--text); border:1px solid var(--line);
+    border-radius:10px; padding:20px; max-width:520px; width:92%;
+    box-shadow:0 20px 60px rgba(0,0,0,0.6);
+  }
+  dialog::backdrop{background:rgba(0,0,0,0.6)}
+  dialog h3{margin:0 0 14px; font-size:15px; color:#7dd3fc}
+  dialog .dlg-actions{display:flex; gap:8px; justify-content:flex-end; margin-top:16px}
+  dialog .dlg-scroll{
+    max-height:260px; overflow-y:auto; padding-right:4px;
+    border-top:1px solid var(--line); border-bottom:1px solid var(--line);
+    padding-top:10px; padding-bottom:10px; margin-top:4px;
+  }
+  dialog .lvl-head{
+    display:grid; grid-template-columns:32px 1fr 72px; gap:6px;
+    font-size:10px; color:var(--muted); text-transform:uppercase;
+    letter-spacing:1px; margin-bottom:4px; padding:0 2px;
+  }
+  #newGroupFields,#shelfTargetFields{
+    border:1px dashed var(--line); border-radius:6px;
+    padding:8px 10px; margin-bottom:9px;
+  }
+  #shelfTargetFields .fld:last-child{margin-bottom:0}
+
+  #contextMenu{
+    position:fixed; display:none; z-index:200;
+    background:var(--panel); border:1px solid var(--line);
+    border-radius:8px; padding:6px; min-width:190px;
+    box-shadow:0 10px 30px rgba(0,0,0,0.55);
+  }
+  #contextMenu .ctx-title{
+    font-size:10px; text-transform:uppercase; letter-spacing:1px;
+    color:var(--muted); padding:4px 8px; margin-bottom:2px;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  #contextMenu .ctx-item{
+    display:block; width:100%; text-align:left;
+    background:transparent; border:none; padding:6px 8px;
+    border-radius:5px; color:var(--text); font-size:12px; cursor:pointer;
+  }
+  #contextMenu .ctx-item:hover{background:#243349}
+  #contextMenu .ctx-danger{color:#fca5a5}
+  #contextMenu .ctx-danger:hover{background:#3a1a1a}
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+
+<div id="topbar">
+  <div class="brand">📦 3D Inventory Map Maker</div>
+  <button class="tool active" data-tool="select">Select</button>
+  <button class="tool" data-tool="shelf">+ Shelf</button>
+  <button class="tool" data-tool="item">+ Item</button>
+  <button id="btnGroups">Groups</button>
+  <div class="spacer"></div>
+  <label class="chk"><input type="checkbox" id="snapChk" checked> Snap</label>
+  <button id="btnFit">Fit</button>
+  <button id="btnTop">Top</button>
+  <button id="btnNew">New</button>
+  <button id="btnOpen">Open</button>
+  <button id="btnSave" class="primary">Save</button>
+  <div id="status"></div>
+</div>
+
+<div id="stage">
+  <div id="viewport"></div>
+  <aside id="panel">
+    <h2>Properties</h2>
+    <div id="props"></div>
+    <h2 style="margin-top:22px">Navigation</h2>
+    <p class="muted">
+      <b>W/A/S/D</b> move view · <b>Space</b> up · <b>Shift</b> down<br>
+      <b>LMB drag</b> orbit · <b>RMB drag</b> pan · <b>Wheel</b> zoom<br>
+      <b>Right-click shelf</b> → add item / delete
+    </p>
+    <h2 style="margin-top:18px">Shortcuts</h2>
+    <p class="muted">
+      <b>Ctrl+S</b> save JSON<br>
+      <b>Ctrl+O</b> open JSON<br>
+      <b>Ctrl+D</b> duplicate selected<br>
+      <b>Del</b> delete selected<br>
+      <b>G / R / T</b> move / rotate / scale<br>
+      <b>F</b> fit all to view<br>
+      <b>Esc</b> deselect / cancel<br>
+      <b>V</b> select · <b>N</b> shelf · <b>I</b> item
+    </p>
+  </aside>
+</div>
+
+<dialog id="shelfDialog">
+  <form method="dialog" id="shelfForm">
+    <h3>Create Shelf</h3>
+    <label class="fld">
+      <span>Shelf name</span>
+      <input type="text" id="dlgShelfName" value="Shelf 1">
+    </label>
+    <label class="fld">
+      <span>Number of levels</span>
+      <input type="number" id="dlgLevelsCount" min="1" max="20" step="1" value="4">
+    </label>
+    <div class="lvl-head">
+      <span>#</span><span>Level name</span><span>Item slots</span>
+    </div>
+    <div class="dlg-scroll" id="dlgLevelsList"></div>
+    <div class="dlg-actions">
+      <button type="button" id="dlgCancel">Cancel</button>
+      <button type="submit" class="primary">Create &amp; Place</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="itemDialog">
+  <form method="dialog" id="itemForm">
+    <h3 id="itemDialogTitle">Create Item</h3>
+    <label class="fld">
+      <span>Item name</span>
+      <input type="text" id="dlgItemName" value="Item 1">
+    </label>
+    <label class="fld">
+      <span>Group (type)</span>
+      <select id="dlgItemGroup"></select>
+    </label>
+    <div id="newGroupFields" style="display:none">
+      <label class="fld">
+        <span>New group name</span>
+        <input type="text" id="dlgNewGroupName" placeholder="e.g. Electronics">
+      </label>
+      <label class="fld" style="margin-bottom:0">
+        <span>Group color</span>
+        <input type="color" id="dlgNewGroupColor" value="#f59e0b">
+      </label>
+    </div>
+    <div id="shelfTargetFields" style="display:none">
+      <label class="fld">
+        <span>Shelf</span>
+        <input type="text" id="dlgTargetShelfName" readonly>
+      </label>
+      <label class="fld">
+        <span>Place on level</span>
+        <select id="dlgTargetLevel"></select>
+      </label>
+    </div>
+    <div class="grid2">
+      <label class="fld">
+        <span>SKU</span>
+        <input type="text" id="dlgItemSku" placeholder="optional">
+      </label>
+      <label class="fld">
+        <span>Quantity</span>
+        <input type="number" id="dlgItemQty" min="0" step="1" value="1">
+      </label>
+    </div>
+    <div class="dlg-actions">
+      <button type="button" id="dlgItemCancel">Cancel</button>
+      <button type="submit" class="primary" id="dlgItemSubmit">Create &amp; Place</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="groupDialog">
+  <form method="dialog" id="groupForm">
+    <h3>Item Groups</h3>
+    <div class="dlg-scroll" id="groupList"></div>
+    <div class="dlg-actions">
+      <button type="button" id="dlgGroupAdd" style="margin-right:auto">+ Add group</button>
+      <button type="button" id="dlgGroupClose" class="primary">Close</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="contextMenu">
+  <div class="ctx-title" id="ctxTitle">Shelf</div>
+  <button class="ctx-item" id="ctxAddItem">+ Add item to shelf</button>
+  <button class="ctx-item" id="ctxSelect">Select shelf</button>
+  <button class="ctx-item" id="ctxDuplicate">Duplicate shelf</button>
+  <button class="ctx-item ctx-danger" id="ctxDelete">Delete shelf</button>
+</div>
+
+<input type="file" id="fileInput" accept=".json,application/json" hidden>
+<div id="toast"></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { TransformControls } from 'three/addons/controls/TransformControls.js';
+
+/* ---------------- Constants ---------------- */
+const IDB_NAME = 'invmap3d-db';
+const LS_KEY  = 'invmap3d-autosave';
+const MIN_SIZE = 0.05;
+const MOVE_SPEED = 5;    // m/s
+
+/* ---------------- State ---------------- */
+const state = {
+  meta: { name: 'Inventory Map' },
+  grid: { cell: 0.5, cols: 60, rows: 40 },
+  groups: [],
+  shelves: [],
+  items: []
+};
+
+let selected    = null;
+let tool        = 'select';
+let snapEnabled = true;
+let fileHandle  = null;
+let downPos     = null;
+let dirty       = false;
+let pendingShelfConfig = null;
+let pendingItemConfig  = null;
+let itemDialogMode     = 'place';
+let itemDialogTargetShelf = null;
+let contextShelf       = null;
+
+const keysDown = new Set();
+
+/* ---------------- Renderer / Scene / Camera ---------------- */
+const viewport = document.getElementById('viewport');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+viewport.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b0f17);
+scene.fog = new THREE.Fog(0x0b0f17, 40, 200);
+
+const camera = new THREE.PerspectiveCamera(50, 1, 0.05, 500);
+camera.position.set(12, 10, 12);
+
+/* ---------------- Lights ---------------- */
+scene.add(new THREE.HemisphereLight(0xffffff, 0x22304a, 0.55));
+
+const dirLight = new THREE.DirectionalLight(0xffffff, 1.4);
+dirLight.position.set(15, 25, 10);
+dirLight.castShadow = true;
+dirLight.shadow.mapSize.set(2048, 2048);
+dirLight.shadow.camera.left   = -25;
+dirLight.shadow.camera.right  =  25;
+dirLight.shadow.camera.top    =  25;
+dirLight.shadow.camera.bottom = -25;
+dirLight.shadow.camera.near   = 0.1;
+dirLight.shadow.camera.far    = 80;
+dirLight.shadow.bias          = -0.0005;
+scene.add(dirLight);
+
+const fillLight = new THREE.DirectionalLight(0x88aaff, 0.35);
+fillLight.position.set(-10, 15, -10);
+scene.add(fillLight);
+
+/* ---------------- Ground & Grid ---------------- */
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(200, 200),
+  new THREE.MeshStandardMaterial({ color: 0x111a2b, roughness: 0.95, metalness: 0.0 })
+);
+ground.rotation.x = -Math.PI / 2;
+ground.position.y = -0.001;
+ground.receiveShadow = true;
+scene.add(ground);
+
+const gridHelper = new THREE.GridHelper(100, 200, 0x3b82f6, 0x1e293b);
+gridHelper.material.transparent = true;
+gridHelper.material.opacity = 0.45;
+scene.add(gridHelper);
+
+/* ---------------- Orbit controls ---------------- */
+const orbit = new OrbitControls(camera, renderer.domElement);
+orbit.target.set(0, 1, 0);
+orbit.enableDamping = true;
+orbit.dampingFactor = 0.08;
+orbit.maxPolarAngle = Math.PI / 2 - 0.02;
+orbit.minDistance = 1.5;
+orbit.maxDistance = 150;
+orbit.update();
+
+/* ---------------- Transform controls ---------------- */
+const tcontrols = new TransformControls(camera, renderer.domElement);
+tcontrols.size = 0.8;
+
+tcontrols.addEventListener('dragging-changed', (e) => { orbit.enabled = !e.value; });
+
+tcontrols.addEventListener('objectChange', () => {
+  if (!selected) return;
+  syncUserDataFromObject(selected);
+  syncProps();
+});
+
+tcontrols.addEventListener('mouseUp', () => {
+  if (!selected) return;
+
+  if (tcontrols.mode === 'scale') {
+    const s = selected.scale;
+    if (Math.abs(s.x - 1) > 0.001 || Math.abs(s.y - 1) > 0.001 || Math.abs(s.z - 1) > 0.001) {
+      const ud = selected.userData;
+      ud.w *= s.x; ud.h *= s.y; ud.d *= s.z;
+      selected.scale.set(1, 1, 1);
+      rebuildChildren(selected);
+    }
+  }
+
+  if (tcontrols.mode === 'rotate') {
+    const ry = selected.rotation.y;
+    selected.rotation.set(0, ry, 0);
+  }
+
+  syncUserDataFromObject(selected);
+  if (selected.userData.type === 'item') autoAssociateItem(selected);
+  syncProps();
+  autosave();
+  markDirty();
+});
+
+const thelper = (typeof tcontrols.getHelper === 'function') ? tcontrols.getHelper() : tcontrols;
+scene.add(thelper);
+
+/* ---------------- Raycaster ---------------- */
+const raycaster   = new THREE.Raycaster();
+const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+
+/* ---------------- Utilities ---------------- */
+const uid    = p => p + '-' + Math.random().toString(36).slice(2, 8);
+const clamp  = (v, a, b) => Math.min(b, Math.max(a, v));
+const round3 = v => Math.round(v * 1000) / 1000;
+const esc    = s => String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+
+function getGroup(id) { return id ? state.groups.find(g => g.id === id) || null : null; }
+
+function getItemColor(obj) {
+  const ud = obj.userData;
+  if (ud.type === 'item' && ud.groupId) {
+    const g = getGroup(ud.groupId);
+    if (g) return g.color;
+  }
+  return ud.color || '#f59e0b';
+}
+
+function refreshGroupItems(groupId) {
+  const g = getGroup(groupId);
+  if (!g) return;
+  state.items.forEach(it => {
+    if (it.userData.groupId === groupId) {
+      it.userData.color = g.color;
+      rebuildChildren(it);
+    }
+  });
+}
+
+function deleteGroup(groupId) {
+  state.groups = state.groups.filter(g => g.id !== groupId);
+  state.items.forEach(it => {
+    if (it.userData.groupId === groupId) {
+      it.userData.groupId = null;
+      rebuildChildren(it);
+    }
+  });
+  if (selected && selected.userData.type === 'item' && selected.userData.groupId === null) buildProps();
+  autosave(); markDirty();
+}
+
+function getMouseNDC(clientX, clientY) {
+  const rect = renderer.domElement.getBoundingClientRect();
+  return new THREE.Vector2(
+    ((clientX - rect.left) / rect.width) * 2 - 1,
+    -((clientY - rect.top) / rect.height) * 2 + 1
+  );
+}
+
+function getGroundPoint(clientX, clientY) {
+  raycaster.setFromCamera(getMouseNDC(clientX, clientY), camera);
+  const target = new THREE.Vector3();
+  return raycaster.ray.intersectPlane(groundPlane, target) ? target : null;
+}
+
+function pickObject(clientX, clientY) {
+  raycaster.setFromCamera(getMouseNDC(clientX, clientY), camera);
+  const itemHits = raycaster.intersectObjects(state.items, true);
+  if (itemHits.length) return itemHits[0].object;
+  const shelfHits = raycaster.intersectObjects(state.shelves, true);
+  if (shelfHits.length) return shelfHits[0].object;
+  return null;
+}
+
+function findGroup(obj) {
+  let cur = obj;
+  while (cur) {
+    if (cur.userData && (cur.userData.type === 'shelf' || cur.userData.type === 'item')) return cur;
+    cur = cur.parent;
+  }
+  return null;
+}
+
+function normalizeLevels(levels) {
+  if (Array.isArray(levels)) {
+    const arr = levels.map((l, i) => ({
+      name: (l && l.name) || ('Level ' + (i + 1)),
+      slots: Math.max(0, Math.round((l && l.slots) || 0))
+    }));
+    return arr.length ? arr : [{ name: 'Level 1', slots: 4 }];
+  }
+  if (typeof levels === 'number') {
+    const n = Math.max(1, Math.round(levels));
+    const arr = [];
+    for (let i = 0; i < n; i++) arr.push({ name: 'Level ' + (i + 1), slots: 4 });
+    return arr;
+  }
+  return [
+    { name: 'Level 1', slots: 4 }, { name: 'Level 2', slots: 4 },
+    { name: 'Level 3', slots: 4 }, { name: 'Level 4', slots: 4 }
+  ];
+}
+
+/* ---------------- Element builders ---------------- */
+function buildShelfChildren(group) {
+  const ud = group.userData;
+  const { w, h, d, color, levels } = ud;
+  const c = new THREE.Color(color);
+  const n = Math.max(1, levels.length);
+
+  while (group.children.length) group.remove(group.children[0]);
+
+  const postT   = 0.04;
+  const postMat = new THREE.MeshStandardMaterial({ color: c, roughness: 0.6, metalness: 0.3 });
+  const postGeo = new THREE.BoxGeometry(postT, h, postT);
+  for (const [sx, sz] of [[-1,-1],[1,-1],[-1,1],[1,1]]) {
+    const post = new THREE.Mesh(postGeo, postMat);
+    post.position.set(sx * (w/2 - postT/2), h/2, sz * (d/2 - postT/2));
+    post.castShadow = true;
+    post.receiveShadow = true;
+    group.add(post);
+  }
+
+  const plateT   = 0.025;
+  const plateMat = new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, metalness: 0.2 });
+  const plateGeo = new THREE.BoxGeometry(w, plateT, d);
+  for (let i = 0; i <= n; i++) {
+    const plate = new THREE.Mesh(plateGeo, plateMat);
+    plate.position.y = (i / n) * h;
+    plate.castShadow = true;
+    plate.receiveShadow = true;
+    group.add(plate);
+  }
+
+  const slotGeo = new THREE.SphereGeometry(0.035, 6, 6);
+  const slotMat = new THREE.MeshStandardMaterial({
+    color: 0x7dd3fc, transparent: true, opacity: 0.45,
+    emissive: 0x3b82f6, emissiveIntensity: 0.15, depthWrite: false
+  });
+  levels.forEach((lvl, i) => {
+    const slots = lvl.slots || 0;
+    if (slots <= 0 || slots > 30) return;
+    const py = (i / n) * h + 0.035;
+    for (let j = 0; j < slots; j++) {
+      const sx = slots === 1 ? 0 : (-w/2 + (j + 0.5) * (w / slots));
+      const m = new THREE.Mesh(slotGeo, slotMat);
+      m.position.set(sx, py, 0);
+      group.add(m);
+    }
+  });
+
+  const pickGeo = new THREE.BoxGeometry(w, h, d);
+  const pickMat = new THREE.MeshStandardMaterial({
+    color: c, transparent: true, opacity: 0.06, depthWrite: false, side: THREE.DoubleSide
+  });
+  const pick = new THREE.Mesh(pickGeo, pickMat);
+  pick.position.y = h / 2;
+  group.add(pick);
+}
+
+function buildItemChildren(obj) {
+  const ud = obj.userData;
+  const { w, h, d } = ud;
+  const c = new THREE.Color(getItemColor(obj));
+
+  while (obj.children.length) obj.remove(obj.children[0]);
+
+  const geo = new THREE.BoxGeometry(w, h, d);
+  const mat = new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, metalness: 0.1 });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.y = h / 2;
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  obj.add(mesh);
+
+  const edges = new THREE.EdgesGeometry(geo);
+  const line  = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x000000 }));
+  line.position.y = h / 2;
+  obj.add(line);
+}
+
+function rebuildChildren(group) {
+  if (group.userData.type === 'shelf') buildShelfChildren(group);
+  else buildItemChildren(group);
+}
+
+function createShelfObject(data) {
+  const g = new THREE.Group();
+  g.userData = {
+    type: 'shelf',
+    id: data.id || uid('s'),
+    name: data.name || 'Shelf',
+    color: data.color || '#3b82f6',
+    w: +data.w || 2.4,
+    h: +data.h || 1.8,
+    d: +data.d || 1.0,
+    levels: normalizeLevels(data.levels)
+  };
+  g.position.set(+data.x || 0, +data.y || 0, +data.z || 0);
+  g.rotation.set(0, THREE.MathUtils.degToRad(+data.rotation || 0), 0);
+  buildShelfChildren(g);
+  return g;
+}
+
+function createItemObject(data) {
+  const g = new THREE.Group();
+  const groupId = data.groupId || null;
+  const grp = getGroup(groupId);
+  g.userData = {
+    type: 'item',
+    id: data.id || uid('i'),
+    name: data.name || 'Item',
+    groupId: groupId,
+    sku: data.sku || '',
+    color: grp ? grp.color : (data.color || '#f59e0b'),
+    w: +data.w || 0.4,
+    h: +data.h || 0.4,
+    d: +data.d || 0.4,
+    qty: Math.max(0, Math.round(+data.qty || 1)),
+    shelfId: data.shelfId || null,
+    level: Math.max(1, Math.round(+data.level || 1))
+  };
+  g.position.set(+data.x || 0, +data.y || 0, +data.z || 0);
+  g.rotation.set(0, THREE.MathUtils.degToRad(+data.rotation || 0), 0);
+  buildItemChildren(g);
+  return g;
+}
+
+function syncUserDataFromObject(g) {
+  const ud = g.userData;
+  ud.x = round3(g.position.x);
+  ud.y = round3(g.position.y);
+  ud.z = round3(g.position.z);
+  ud.rotation = Math.round(THREE.MathUtils.radToDeg(g.rotation.y) * 10) / 10;
+}
+
+/* ---------------- Shelf slot helpers ---------------- */
+function getLevelSlots(shelf, levelIdx) {
+  const lvl = shelf.userData.levels[levelIdx];
+  return Math.max(1, (lvl && lvl.slots) || 1);
+}
+
+function slotWorldPosition(shelf, levelIdx, slotIdx, slots) {
+  const ud = shelf.userData;
+  const n  = Math.max(1, ud.levels.length);
+  const s  = Math.max(1, slots || getLevelSlots(shelf, levelIdx));
+  const slotW = ud.w / s;
+  const localX = -ud.w / 2 + (slotIdx + 0.5) * slotW;
+  const localY = (levelIdx / n) * ud.h + 0.0125;
+  const c  = Math.cos(shelf.rotation.y);
+  const sn = Math.sin(shelf.rotation.y);
+  return {
+    x: shelf.position.x + c * localX,
+    y: shelf.position.y + localY,
+    z: shelf.position.z - sn * localX
+  };
+}
+
+function findBestSlot(shelf, levelIdx) {
+  const ud = shelf.userData;
+  const slots = getLevelSlots(shelf, levelIdx);
+  const slotW = ud.w / slots;
+  const threshold = Math.max(0.15, Math.min(0.30, slotW * 0.55));
+  const occupants = state.items.filter(it =>
+    it.userData.shelfId === ud.id && it.userData.level === levelIdx + 1
+  );
+
+  let bestSlot = 0, bestCount = Infinity;
+  for (let j = 0; j < slots; j++) {
+    const pos = slotWorldPosition(shelf, levelIdx, j, slots);
+    let count = 0;
+    for (const occ of occupants) {
+      if (Math.hypot(occ.position.x - pos.x, occ.position.z - pos.z) < threshold) count++;
+    }
+    if (count === 0) return j;
+    if (count < bestCount) { bestCount = count; bestSlot = j; }
+  }
+  return bestSlot;
+}
+
+/* ---------------- Auto-associate item ↔ shelf ---------------- */
+function pointInShelfXZ(px, pz, shelf, margin = 0) {
+  const ud = shelf.userData;
+  const dx = px - shelf.position.x;
+  const dz = pz - shelf.position.z;
+  const c  = Math.cos(shelf.rotation.y);
+  const s  = Math.sin(shelf.rotation.y);
+  const lx = c * dx - s * dz;
+  const lz = s * dx + c * dz;
+  return Math.abs(lx) <= ud.w / 2 + margin && Math.abs(lz) <= ud.d / 2 + margin;
+}
+
+function autoAssociateItem(item) {
+  if (item.userData.type !== 'item') return;
+  let found = null;
+  const margin = 0.8;
+  for (const s of state.shelves) {
+    if (pointInShelfXZ(item.position.x, item.position.z, s, margin)) { found = s; break; }
+  }
+  item.userData.shelfId = found ? found.userData.id : null;
+
+  if (found) {
+    const ud = found.userData;
+    const n  = Math.max(1, ud.levels.length);
+    const localY = item.position.y - found.position.y;
+    const levelIdx = clamp(Math.round(localY / (ud.h / n)), 0, n - 1);
+    item.userData.level = levelIdx + 1;
+  }
+}
+
+/* ---------------- Selection / tools ---------------- */
+function selectObject(g) {
+  if (selected === g) return;
+  selected = g;
+  if (g) tcontrols.attach(g);
+  else   tcontrols.detach();
+  buildProps();
+  updateStatus();
+}
+
+function setTool(t) {
+  tool = t;
+  document.querySelectorAll('.tool').forEach(b => b.classList.toggle('active', b.dataset.tool === t));
+}
+
+function setTransformMode(mode) {
+  tcontrols.mode = mode;
+  tcontrols.showX = true; tcontrols.showY = true; tcontrols.showZ = true;
+  if (mode === 'rotate') { tcontrols.showX = false; tcontrols.showZ = false; }
+  document.querySelectorAll('.modes button').forEach(b =>
+    b.classList.toggle('active', b.dataset.mode === mode));
+}
+
+/* ---------------- Placement ---------------- */
+function placeAt(clientX, clientY, kind) {
+  const p = getGroundPoint(clientX, clientY);
+  if (!p) return;
+
+  if (snapEnabled) {
+    const cell = state.grid.cell;
+    p.x = Math.round(p.x / cell) * cell;
+    p.z = Math.round(p.z / cell) * cell;
+  }
+
+  let g;
+  if (kind === 'shelf') {
+    const cfg = pendingShelfConfig || {
+      name: 'Shelf ' + (state.shelves.length + 1),
+      levels: normalizeLevels(4)
+    };
+    g = createShelfObject({ x: p.x, y: 0, z: p.z, name: cfg.name, levels: cfg.levels });
+    state.shelves.push(g);
+    pendingShelfConfig = null;
+  } else {
+    const cfg = pendingItemConfig || {
+      name: 'Item ' + (state.items.length + 1),
+      groupId: null, sku: '', qty: 1
+    };
+    g = createItemObject({
+      x: p.x, y: 0, z: p.z, name: cfg.name,
+      groupId: cfg.groupId, sku: cfg.sku, qty: cfg.qty
+    });
+    state.items.push(g);
+    pendingItemConfig = null;
+    autoAssociateItem(g);
+
+    if (g.userData.shelfId) {
+      const shelf = state.shelves.find(s => s.userData.id === g.userData.shelfId);
+      if (shelf) {
+        g.position.y = shelf.position.y;
+        g.userData.level = 1;
+        syncUserDataFromObject(g);
+      }
+    }
+  }
+
+  scene.add(g);
+  selectObject(g);
+  setTool('select');
+  autosave();
+  markDirty();
+  updateStatus();
+}
+
+/* ---------------- Delete / Duplicate ---------------- */
+function deleteSelected() {
+  if (!selected) return;
+  tcontrols.detach();
+  scene.remove(selected);
+
+  if (selected.userData.type === 'shelf') {
+    const id = selected.userData.id;
+    state.shelves = state.shelves.filter(s => s !== selected);
+    state.items.forEach(i => { if (i.userData.shelfId === id) i.userData.shelfId = null; });
+  } else {
+    state.items = state.items.filter(i => i !== selected);
+  }
+  selected = null;
+  buildProps();
+  updateStatus();
+  autosave();
+  markDirty();
+}
+
+function duplicateSelected() {
+  if (!selected) return;
+  const ud = selected.userData;
+  const data = {
+    ...ud,
+    id: undefined,
+    levels: ud.type === 'shelf' ? ud.levels.map(l => ({ ...l })) : undefined,
+    x: selected.position.x + state.grid.cell,
+    y: selected.position.y,
+    z: selected.position.z + state.grid.cell,
+    rotation: THREE.MathUtils.radToDeg(selected.rotation.y),
+    name: ud.name + ' copy'
+  };
+  let g;
+  if (ud.type === 'shelf') { g = createShelfObject(data); state.shelves.push(g); }
+  else                      { g = createItemObject(data); state.items.push(g); }
+  scene.add(g);
+  selectObject(g);
+  autosave(); markDirty(); updateStatus();
+}
+
+/* ---------------- Camera views ---------------- */
+function fitCamera() {
+  const all = [...state.shelves, ...state.items];
+  if (!all.length) {
+    camera.position.set(12, 10, 12);
+    orbit.target.set(0, 1, 0);
+    orbit.update();
+    return;
+  }
+  const box = new THREE.Box3();
+  all.forEach(o => box.expandByObject(o));
+  const center = box.getCenter(new THREE.Vector3());
+  const size   = box.getSize(new THREE.Vector3());
+  const maxDim = Math.max(size.x, size.y, size.z);
+  const fov    = camera.fov * Math.PI / 180;
+  const dist   = maxDim / (2 * Math.tan(fov / 2)) * 1.6;
+  const dirv   = new THREE.Vector3(1, 0.9, 1).normalize();
+  camera.position.copy(center).add(dirv.multiplyScalar(dist));
+  orbit.target.copy(center);
+  orbit.update();
+}
+
+function setTopView() {
+  const all = [...state.shelves, ...state.items];
+  if (!all.length) {
+    camera.position.set(0, 20, 0.01);
+    orbit.target.set(0, 0, 0);
+    orbit.update();
+    return;
+  }
+  const box = new THREE.Box3();
+  all.forEach(o => box.expandByObject(o));
+  const center = box.getCenter(new THREE.Vector3());
+  const size   = box.getSize(new THREE.Vector3());
+  const maxDim = Math.max(size.x, size.z, 4);
+  camera.position.set(center.x, center.y + maxDim * 1.8 + 5, center.z + 0.01);
+  orbit.target.copy(center);
+  orbit.update();
+}
+
+/* ---------------- WASD camera navigation ---------------- */
+const clock = new THREE.Clock();
+
+function anyDialogOpen() {
+  return document.querySelector('dialog[open]') !== null;
+}
+
+function updateCameraMovement(dt) {
+  if (anyDialogOpen()) return;
+  if (tcontrols.dragging || tcontrols.axis) return;
+  if (!keysDown.size) return;
+
+  // Horizontal basis derived from camera forward, projected onto ground plane
+  const fwd = new THREE.Vector3();
+  camera.getWorldDirection(fwd);
+  fwd.y = 0;
+  if (fwd.lengthSq() < 1e-6) fwd.set(0, 0, -1);
+  fwd.normalize();
+
+  const right = new THREE.Vector3().crossVectors(fwd, camera.up).normalize();
+
+  const mv = new THREE.Vector3();
+  if (keysDown.has('KeyW')) mv.add(fwd);
+  if (keysDown.has('KeyS')) mv.sub(fwd);
+  if (keysDown.has('KeyD')) mv.add(right);
+  if (keysDown.has('KeyA')) mv.sub(right);
+  if (keysDown.has('Space')) mv.y += 1;                                   // Space -> up
+  if (keysDown.has('ShiftLeft') || keysDown.has('ShiftRight')) mv.y -= 1; // Shift -> down
+
+  if (mv.lengthSq() > 0) {
+    mv.normalize().multiplyScalar(MOVE_SPEED * dt);
+    camera.position.add(mv);
+    orbit.target.add(mv);
+  }
+}
+
+/* ---------------- Properties panel ---------------- */
+let propInputs = null;
+
+function buildProps() {
+  const box = document.getElementById('props');
+  propInputs = null;
+
+  if (!selected) {
+    box.innerHTML = '<p class="muted">Nothing selected.<br><br>Click <b>+ Shelf</b> or <b>+ Item</b> to open the configurator, then click the floor to place it. <b>Right-click a shelf</b> for a quick "add item" menu.</p>';
+    return;
+  }
+
+  const ud   = selected.userData;
+  const kind = ud.type;
+  const rot  = Math.round(THREE.MathUtils.radToDeg(selected.rotation.y) * 10) / 10;
+
+  const shelfOpts = ['<option value="">— none —</option>']
+    .concat(state.shelves.map(s => {
+      const su = s.userData;
+      return `<option value="${su.id}" ${su.id === ud.shelfId ? 'selected' : ''}>${esc(su.name)}</option>`;
+    })).join('');
+
+  const groupOpts = ['<option value="">— none —</option>']
+    .concat(state.groups.map(g =>
+      `<option value="${g.id}" ${g.id === ud.groupId ? 'selected' : ''}>${esc(g.name)}</option>`)).join('');
+
+  const grouped = ud.type === 'item' && ud.groupId && getGroup(ud.groupId);
+  const colorVal = getItemColor(selected);
+
+  box.innerHTML = `
+    <div class="badge ${kind}">${kind === 'shelf' ? 'SHELF' : 'ITEM'}</div>
+    <div class="modes">
+      <button data-mode="translate" class="${tcontrols.mode === 'translate' ? 'active' : ''}" title="Move (G)">Move</button>
+      <button data-mode="rotate"    class="${tcontrols.mode === 'rotate'    ? 'active' : ''}" title="Rotate (R)">Rotate</button>
+      <button data-mode="scale"     class="${tcontrols.mode === 'scale'     ? 'active' : ''}" title="Scale (T)">Scale</button>
+    </div>
+    <label class="fld"><span>Name</span><input data-p="name" type="text" value="${esc(ud.name)}"></label>
+    <div class="grid3">
+      <label class="fld"><span>X</span><input data-p="x" type="number" step="0.1" value="${selected.position.x.toFixed(2)}"></label>
+      <label class="fld"><span>Y</span><input data-p="y" type="number" step="0.1" value="${selected.position.y.toFixed(2)}"></label>
+      <label class="fld"><span>Z</span><input data-p="z" type="number" step="0.1" value="${selected.position.z.toFixed(2)}"></label>
+    </div>
+    <div class="grid3">
+      <label class="fld"><span>W (X)</span><input data-p="w" type="number" step="0.1" min="0.05" value="${ud.w.toFixed(2)}"></label>
+      <label class="fld"><span>H (Y)</span><input data-p="h" type="number" step="0.1" min="0.05" value="${ud.h.toFixed(2)}"></label>
+      <label class="fld"><span>D (Z)</span><input data-p="d" type="number" step="0.1" min="0.05" value="${ud.d.toFixed(2)}"></label>
+    </div>
+    <div class="grid2">
+      <label class="fld"><span>Rotation°</span><input data-p="rotation" type="number" step="15" value="${rot}"></label>
+      <label class="fld"><span>Color${grouped ? ' · from group' : ''}</span><input data-p="color" type="color" value="${colorVal}" ${grouped ? 'disabled' : ''}></label>
+    </div>
+    ${kind === 'shelf' ? `
+      <label class="fld"><span>Number of levels</span><input data-p="levelCount" type="number" min="1" max="20" step="1" value="${ud.levels.length}"></label>
+      <div class="fld">
+        <span>Levels (name · item slots)</span>
+        <div id="levelsList"></div>
+      </div>
+      <button id="shelfAddItemBtn" style="width:100%;margin-top:4px">+ Add item to this shelf…</button>
+    ` : `
+      <label class="fld"><span>Group (type)</span><select data-p="groupId">${groupOpts}</select></label>
+      <label class="fld"><span>SKU</span><input data-p="sku" type="text" value="${esc(ud.sku || '')}"></label>
+      <div class="grid2">
+        <label class="fld"><span>Quantity</span><input data-p="qty" type="number" min="0" step="1" value="${ud.qty}"></label>
+        <label class="fld"><span>Level</span><input data-p="level" type="number" min="1" step="1" value="${ud.level}"></label>
+      </div>
+      <label class="fld"><span>On shelf</span><select data-p="shelfId">${shelfOpts}</select></label>
+    `}
+    <button id="delBtn" class="danger">Delete element</button>
+  `;
+
+  propInputs = {};
+  box.querySelectorAll('[data-p]').forEach(inp => {
+    propInputs[inp.dataset.p] = inp;
+    inp.addEventListener('input', () => {
+      if (!selected) return;
+      let v = inp.value;
+      if (inp.type === 'number') {
+        v = parseFloat(v);
+        if (isNaN(v)) return;
+      }
+      applyProp(inp.dataset.p, v);
+    });
+  });
+
+  box.querySelectorAll('.modes button').forEach(b => {
+    b.addEventListener('click', () => setTransformMode(b.dataset.mode));
+  });
+
+  document.getElementById('delBtn').addEventListener('click', deleteSelected);
+
+  const addBtn = document.getElementById('shelfAddItemBtn');
+  if (addBtn) addBtn.addEventListener('click', () => {
+    if (selected && selected.userData.type === 'shelf') openItemDialogForShelf(selected);
+  });
+
+  if (kind === 'shelf') renderLevelsList();
+}
+
+function renderLevelsList() {
+  const list = document.getElementById('levelsList');
+  if (!list || !selected || selected.userData.type !== 'shelf') return;
+
+  const levels = selected.userData.levels;
+  list.innerHTML = levels.map((l, i) => `
+    <div class="level-row" data-i="${i}">
+      <span class="lvl-idx">L${i + 1}</span>
+      <input class="lvl-name" type="text" value="${esc(l.name)}" placeholder="Level name">
+      <input class="lvl-slots" type="number" min="0" step="1" value="${l.slots}" title="Item slots">
+    </div>
+  `).join('');
+
+  list.querySelectorAll('.level-row').forEach(row => {
+    const i = +row.dataset.i;
+    row.querySelector('.lvl-name').addEventListener('input', e => {
+      selected.userData.levels[i].name = e.target.value;
+      autosave(); markDirty();
+    });
+    row.querySelector('.lvl-slots').addEventListener('input', e => {
+      const v = Math.max(0, parseInt(e.target.value) || 0);
+      selected.userData.levels[i].slots = v;
+      rebuildChildren(selected);
+      autosave(); markDirty();
+    });
+  });
+}
+
+function applyProp(key, value) {
+  if (!selected) return;
+  const ud = selected.userData;
+
+  if      (key === 'name')  ud.name = value;
+  else if (key === 'x')     selected.position.x = value;
+  else if (key === 'y')     selected.position.y = value;
+  else if (key === 'z')     selected.position.z = value;
+  else if (key === 'rotation') selected.rotation.set(0, THREE.MathUtils.degToRad(value), 0);
+  else if (key === 'color') {
+    if (ud.type === 'item' && ud.groupId) return;
+    ud.color = value;
+    const c = new THREE.Color(value);
+    selected.traverse(o => {
+      if (o.material && o.material.color && o.material.type !== 'LineBasicMaterial') {
+        o.material.color.copy(c);
+      }
+    });
+  }
+  else if (key === 'w' || key === 'h' || key === 'd') {
+    ud[key] = Math.max(MIN_SIZE, value);
+    rebuildChildren(selected);
+  }
+  else if (key === 'levelCount') {
+    const n = clamp(Math.round(value), 1, 20);
+    const cur = ud.levels.length;
+    if (n > cur) {
+      for (let i = cur; i < n; i++) ud.levels.push({ name: 'Level ' + (i + 1), slots: 4 });
+    } else {
+      ud.levels.length = n;
+    }
+    state.items.forEach(it => {
+      if (it.userData.shelfId === ud.id && it.userData.level > n) {
+        it.userData.level = n;
+        it.position.y = selected.position.y + ((n - 1) / n) * ud.h;
+        syncUserDataFromObject(it);
+      }
+    });
+    rebuildChildren(selected);
+    renderLevelsList();
+  }
+  else if (key === 'sku')    ud.sku = value;
+  else if (key === 'qty')    ud.qty = Math.max(0, Math.round(value));
+  else if (key === 'level') {
+    ud.level = Math.max(1, Math.round(value));
+    if (ud.shelfId) {
+      const shelf = state.shelves.find(s => s.userData.id === ud.shelfId);
+      if (shelf) {
+        const n = shelf.userData.levels.length;
+        const idx = clamp(ud.level - 1, 0, n - 1);
+        selected.position.y = shelf.position.y + (idx / n) * shelf.userData.h + 0.0125;
+        syncUserDataFromObject(selected);
+      }
+    }
+  }
+  else if (key === 'shelfId') ud.shelfId = value || null;
+  else if (key === 'groupId') {
+    ud.groupId = value || null;
+    const g = getGroup(ud.groupId);
+    if (g) ud.color = g.color;
+    rebuildChildren(selected);
+    buildProps();
+    autosave(); markDirty();
+    return;
+  }
+
+  syncProps();
+  autosave();
+  markDirty();
+}
+
+function syncProps() {
+  if (!propInputs || !selected) return;
+  const ud = selected.userData;
+  const s  = selected.scale;
+  const vals = {
+    name: ud.name,
+    x: selected.position.x, y: selected.position.y, z: selected.position.z,
+    w: ud.w * s.x, h: ud.h * s.y, d: ud.d * s.z,
+    rotation: Math.round(THREE.MathUtils.radToDeg(selected.rotation.y) * 10) / 10,
+    color: getItemColor(selected),
+    levelCount: ud.type === 'shelf' ? ud.levels.length : undefined,
+    sku: ud.sku, qty: ud.qty, level: ud.level,
+    shelfId: ud.shelfId || '', groupId: ud.groupId || ''
+  };
+  for (const [k, inp] of Object.entries(propInputs)) {
+    if (document.activeElement === inp) continue;
+    const v = vals[k];
+    if (v === undefined) continue;
+    if (inp.type === 'number') inp.value = Math.round(v * 100) / 100;
+    else inp.value = v;
+  }
+}
+
+/* ---------------- Status ---------------- */
+function updateStatus() {
+  const el = document.getElementById('status');
+  const parts = [
+    `${state.shelves.length} shelves`,
+    `${state.items.length} items`,
+    `${state.groups.length} groups`
+  ];
+  if (selected) parts.push('selected');
+  if (dirty)    parts.push('● unsaved');
+  el.textContent = parts.join(' · ');
+}
+function markDirty()  { dirty = true;  updateStatus(); }
+function markClean()  { dirty = false; updateStatus(); }
+
+/* ---------------- Serialization ---------------- */
+function serialize() {
+  return {
+    version: 4,
+    meta: { name: state.meta.name, units: 'm', up_axis: 'Y', savedAt: new Date().toISOString() },
+    grid: state.grid,
+    groups: state.groups.map(g => ({ id: g.id, name: g.name, color: g.color })),
+    shelves: state.shelves.map(g => {
+      const u = g.userData;
+      return {
+        id: u.id, name: u.name,
+        x: round3(g.position.x), y: round3(g.position.y), z: round3(g.position.z),
+        w: round3(u.w), h: round3(u.h), d: round3(u.d),
+        rotation: Math.round(THREE.MathUtils.radToDeg(g.rotation.y) * 10) / 10,
+        color: u.color,
+        levels: u.levels.map(l => ({ name: l.name, slots: l.slots }))
+      };
+    }),
+    items: state.items.map(g => {
+      const u = g.userData;
+      return {
+        id: u.id, name: u.name, sku: u.sku || '',
+        groupId: u.groupId || null,
+        x: round3(g.position.x), y: round3(g.position.y), z: round3(g.position.z),
+        w: round3(u.w), h: round3(u.h), d: round3(u.d),
+        rotation: Math.round(THREE.MathUtils.radToDeg(g.rotation.y) * 10) / 10,
+        color: u.color, qty: u.qty,
+        shelfId: u.shelfId || null, level: u.level || 1
+      };
+    })
+  };
+}
+
+function applyData(data) {
+  if (!data || typeof data !== 'object') throw new Error('Invalid JSON');
+
+  tcontrols.detach();
+  [...state.shelves, ...state.items].forEach(g => scene.remove(g));
+  state.shelves = []; state.items = []; state.groups = [];
+  selected = null;
+
+  state.meta = { name: (data.meta && data.meta.name) || 'Inventory Map' };
+  state.grid = Object.assign({ cell: 0.5, cols: 60, rows: 40 }, data.grid || {});
+
+  (data.groups || []).forEach(g => {
+    state.groups.push({ id: g.id || uid('g'), name: g.name || 'Group', color: g.color || '#f59e0b' });
+  });
+
+  (data.shelves || []).forEach(s => {
+    const g = createShelfObject(s);
+    state.shelves.push(g);
+    scene.add(g);
+  });
+  (data.items || []).forEach(i => {
+    const g = createItemObject(i);
+    state.items.push(g);
+    scene.add(g);
+  });
+
+  buildProps();
+  fitCamera();
+  updateStatus();
+}
+
+/* ---------------- Autosave (localStorage) ---------------- */
+let autosaveT = 0;
+function autosave() {
+  clearTimeout(autosaveT);
+  autosaveT = setTimeout(() => {
+    try { localStorage.setItem(LS_KEY, JSON.stringify(serialize())); } catch (e) {}
+  }, 400);
+}
+
+/* ---------------- IndexedDB (file handle persistence) ---------------- */
+function openDB() {
+  return new Promise((res, rej) => {
+    const rq = indexedDB.open(IDB_NAME, 1);
+    rq.onupgradeneeded = () => rq.result.createObjectStore('kv');
+    rq.onsuccess = () => res(rq.result);
+    rq.onerror   = () => rej(rq.error);
+  });
+}
+async function idbSet(key, val) {
+  try {
+    const db = await openDB();
+    await new Promise((res, rej) => {
+      const tx = db.transaction('kv', 'readwrite');
+      tx.objectStore('kv').put(val, key);
+      tx.oncomplete = res;
+      tx.onerror = () => rej(tx.error);
+    });
+  } catch (e) {}
+}
+async function idbGet(key) {
+  try {
+    const db = await openDB();
+    return await new Promise((res, rej) => {
+      const tx = db.transaction('kv', 'readonly');
+      const rq = tx.objectStore('kv').get(key);
+      rq.onsuccess = () => res(rq.result);
+      rq.onerror   = () => rej(rq.error);
+    });
+  } catch (e) { return null; }
+}
+
+/* ---------------- File save / open ---------------- */
+async function ensureWritable() {
+  if (!fileHandle) return false;
+  try {
+    if (await fileHandle.queryPermission({ mode: 'readwrite' }) === 'granted') return true;
+    if (await fileHandle.requestPermission({ mode: 'readwrite' }) === 'granted') return true;
+  } catch (e) {}
+  return false;
+}
+
+function downloadBlob(text, name) {
+  const blob = new Blob([text], { type: 'application/json' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a);
+  a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+async function saveFile() {
+  const text = JSON.stringify(serialize(), null, 2);
+  try {
+    if (fileHandle && !(await ensureWritable())) fileHandle = null;
+
+    if (!fileHandle) {
+      if (typeof window.showSaveFilePicker !== 'function') throw new Error('no-picker');
+      fileHandle = await window.showSaveFilePicker({
+        suggestedName: 'inventory_map.json',
+        types: [{ description: 'JSON file', accept: { 'application/json': ['.json'] } }]
+      });
+      idbSet('fileHandle', fileHandle);
+    }
+
+    const w = await fileHandle.createWritable();
+    await w.write(text);
+    await w.close();
+    markClean();
+    toast('Saved → ' + fileHandle.name);
+  } catch (err) {
+    if (err && err.name === 'AbortError') return;
+    downloadBlob(text, 'inventory_map.json');
+    markClean();
+    toast('Downloaded inventory_map.json');
+  }
+}
+
+async function openFile() {
+  try {
+    if (typeof window.showOpenFilePicker !== 'function') {
+      document.getElementById('fileInput').click();
+      return;
+    }
+    const [h] = await window.showOpenFilePicker({
+      multiple: false,
+      types: [{ description: 'JSON file', accept: { 'application/json': ['.json'] } }]
+    });
+    fileHandle = h;
+    idbSet('fileHandle', h);
+    const text = await (await h.getFile()).text();
+    applyData(JSON.parse(text));
+    autosave(); markClean();
+    toast('Opened ' + h.name);
+  } catch (err) {
+    if (err && err.name === 'AbortError') return;
+    toast('Open failed: ' + err.message);
+  }
+}
+
+function newMap() {
+  if (!confirm('Clear the current map? Unsaved changes will be lost.')) return;
+  tcontrols.detach();
+  [...state.shelves, ...state.items].forEach(g => scene.remove(g));
+  state.shelves = []; state.items = []; state.groups = [];
+  selected = null;
+  buildProps(); updateStatus(); autosave(); markClean(); fitCamera();
+}
+
+/* ---------------- Toast ---------------- */
+let toastT = 0;
+function toast(msg, ms = 2400) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => el.classList.remove('show'), ms);
+}
+
+/* ---------------- Shelf creation dialog ---------------- */
+const shelfDialog    = document.getElementById('shelfDialog');
+const dlgLevelsCount = document.getElementById('dlgLevelsCount');
+const dlgLevelsList  = document.getElementById('dlgLevelsList');
+
+function renderDlgLevels() {
+  const n = Math.max(1, Math.min(20, parseInt(dlgLevelsCount.value) || 1));
+  dlgLevelsList.innerHTML = '';
+  for (let i = 0; i < n; i++) {
+    const row = document.createElement('div');
+    row.className = 'level-row';
+    row.innerHTML = `
+      <span class="lvl-idx">L${i + 1}</span>
+      <input class="lvl-name" type="text" value="Level ${i + 1}" placeholder="Level name">
+      <input class="lvl-slots" type="number" min="0" step="1" value="4" title="Item slots">
+    `;
+    dlgLevelsList.appendChild(row);
+  }
+}
+
+dlgLevelsCount.addEventListener('input', renderDlgLevels);
+
+document.getElementById('dlgCancel').addEventListener('click', () => shelfDialog.close());
+
+document.getElementById('shelfForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const name = document.getElementById('dlgShelfName').value.trim() || ('Shelf ' + (state.shelves.length + 1));
+  const levels = [];
+  dlgLevelsList.querySelectorAll('.level-row').forEach((row, i) => {
+    const lname = row.querySelector('.lvl-name').value.trim() || ('Level ' + (i + 1));
+    const slots = Math.max(0, parseInt(row.querySelector('.lvl-slots').value) || 0);
+    levels.push({ name: lname, slots });
+  });
+  if (!levels.length) levels.push({ name: 'Level 1', slots: 4 });
+  pendingShelfConfig = { name, levels };
+  shelfDialog.close();
+  setTool('shelf');
+  toast('Click on the floor to place the shelf');
+});
+
+function openShelfDialog() {
+  document.getElementById('dlgShelfName').value = 'Shelf ' + (state.shelves.length + 1);
+  dlgLevelsCount.value = 4;
+  renderDlgLevels();
+  shelfDialog.showModal();
+}
+
+/* ---------------- Item creation dialog ---------------- */
+const itemDialog = document.getElementById('itemDialog');
+
+function populateGroupSelect(sel, includeNew) {
+  const cur = sel.value;
+  let html = '<option value="">— none —</option>';
+  html += state.groups.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('');
+  if (includeNew) html += '<option value="__new__">+ New group…</option>';
+  sel.innerHTML = html;
+  if (cur && [...sel.options].some(o => o.value === cur)) sel.value = cur;
+}
+
+document.getElementById('dlgItemGroup').addEventListener('change', (e) => {
+  document.getElementById('newGroupFields').style.display = e.target.value === '__new__' ? '' : 'none';
+});
+
+document.getElementById('dlgItemCancel').addEventListener('click', () => itemDialog.close());
+
+function resetItemDialogCommon() {
+  document.getElementById('dlgItemName').value = 'Item ' + (state.items.length + 1);
+  populateGroupSelect(document.getElementById('dlgItemGroup'), true);
+  document.getElementById('dlgItemGroup').value = '';
+  document.getElementById('newGroupFields').style.display = 'none';
+  document.getElementById('dlgNewGroupName').value = '';
+  document.getElementById('dlgNewGroupColor').value = '#f59e0b';
+  document.getElementById('dlgItemSku').value = '';
+  document.getElementById('dlgItemQty').value = 1;
+}
+
+function openItemDialog() {
+  itemDialogMode = 'place';
+  itemDialogTargetShelf = null;
+  document.getElementById('itemDialogTitle').textContent = 'Create Item';
+  document.getElementById('shelfTargetFields').style.display = 'none';
+  document.getElementById('dlgItemSubmit').textContent = 'Create & Place';
+  resetItemDialogCommon();
+  itemDialog.showModal();
+}
+
+function openItemDialogForShelf(shelf) {
+  if (!shelf || shelf.userData.type !== 'shelf') return;
+  itemDialogMode = 'onShelf';
+  itemDialogTargetShelf = shelf;
+  document.getElementById('itemDialogTitle').textContent = 'Add Item to ' + shelf.userData.name;
+  document.getElementById('shelfTargetFields').style.display = '';
+  document.getElementById('dlgTargetShelfName').value = shelf.userData.name;
+
+  const sel = document.getElementById('dlgTargetLevel');
+  sel.innerHTML = shelf.userData.levels.map((l, i) =>
+    `<option value="${i}">Level ${i + 1} — ${esc(l.name)} (${l.slots} slots)</option>`
+  ).join('');
+  sel.value = '0';
+
+  document.getElementById('dlgItemSubmit').textContent = 'Create on Shelf';
+  resetItemDialogCommon();
+  itemDialog.showModal();
+}
+
+document.getElementById('itemForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+
+  const name = document.getElementById('dlgItemName').value.trim() || ('Item ' + (state.items.length + 1));
+  let groupId = document.getElementById('dlgItemGroup').value || null;
+  const sku = document.getElementById('dlgItemSku').value.trim();
+  const qty = Math.max(0, parseInt(document.getElementById('dlgItemQty').value) || 1);
+
+  if (groupId === '__new__') {
+    const gname  = document.getElementById('dlgNewGroupName').value.trim() || 'Group';
+    const gcolor = document.getElementById('dlgNewGroupColor').value || '#f59e0b';
+    const newGroup = { id: uid('g'), name: gname, color: gcolor };
+    state.groups.push(newGroup);
+    groupId = newGroup.id;
+  }
+
+  if (itemDialogMode === 'onShelf' && itemDialogTargetShelf) {
+    const shelf = itemDialogTargetShelf;
+    const levelIdx = clamp(parseInt(document.getElementById('dlgTargetLevel').value) || 0,
+                           0, shelf.userData.levels.length - 1);
+    const slots = getLevelSlots(shelf, levelIdx);
+    const slotIdx = findBestSlot(shelf, levelIdx);
+    const pos = slotWorldPosition(shelf, levelIdx, slotIdx, slots);
+
+    const slotW = shelf.userData.w / slots;
+    const bayH  = shelf.userData.h / shelf.userData.levels.length;
+    const w = Math.max(0.15, Math.min(0.4, slotW * 0.85));
+    const h = Math.max(0.15, Math.min(0.4, bayH * 0.7));
+    const d = Math.max(0.15, Math.min(0.4, shelf.userData.d * 0.6));
+
+    const g = createItemObject({
+      x: pos.x, y: pos.y, z: pos.z,
+      w, h, d,
+      name, groupId, sku, qty,
+      rotation: THREE.MathUtils.radToDeg(shelf.rotation.y),
+      shelfId: shelf.userData.id,
+      level: levelIdx + 1
+    });
+    state.items.push(g);
+    scene.add(g);
+
+    itemDialog.close();
+    itemDialogMode = 'place';
+    itemDialogTargetShelf = null;
+
+    selectObject(g);
+    autosave(); markDirty(); updateStatus();
+    toast('Item placed on ' + shelf.userData.name + ' · ' + shelf.userData.levels[levelIdx].name);
+  } else {
+    pendingItemConfig = { name, groupId, sku, qty };
+    itemDialog.close();
+    setTool('item');
+    toast('Click on the floor to place the item');
+  }
+});
+
+/* ---------------- Group manager dialog ---------------- */
+const groupDialog = document.getElementById('groupDialog');
+
+function renderGroupList() {
+  const list = document.getElementById('groupList');
+  if (!state.groups.length) {
+    list.innerHTML = '<p class="muted">No groups yet. Click "+ Add group" to create one.</p>';
+    return;
+  }
+  list.innerHTML = state.groups.map(g => `
+    <div class="group-row" data-id="${g.id}">
+      <input class="grp-name" type="text" value="${esc(g.name)}" placeholder="Group name">
+      <input class="grp-color" type="color" value="${g.color}">
+      <button type="button" class="grp-del" title="Delete group">✕</button>
+    </div>
+  `).join('');
+
+  list.querySelectorAll('.group-row').forEach(row => {
+    const id = row.dataset.id;
+    row.querySelector('.grp-name').addEventListener('input', e => {
+      const g = getGroup(id);
+      if (g) { g.name = e.target.value; autosave(); markDirty(); }
+      if (selected && selected.userData.type === 'item' && selected.userData.groupId === id) buildProps();
+    });
+    row.querySelector('.grp-color').addEventListener('input', e => {
+      const g = getGroup(id);
+      if (g) { g.color = e.target.value; refreshGroupItems(id); autosave(); markDirty(); }
+      if (selected && selected.userData.type === 'item' && selected.userData.groupId === id) buildProps();
+    });
+    row.querySelector('.grp-del').addEventListener('click', () => {
+      deleteGroup(id);
+      renderGroupList();
+    });
+  });
+}
+
+document.getElementById('dlgGroupAdd').addEventListener('click', () => {
+  const g = { id: uid('g'), name: 'Group ' + (state.groups.length + 1), color: '#f59e0b' };
+  state.groups.push(g);
+  renderGroupList();
+  autosave(); markDirty(); updateStatus();
+});
+
+document.getElementById('dlgGroupClose').addEventListener('click', () => groupDialog.close());
+
+function openGroupDialog() { renderGroupList(); groupDialog.showModal(); }
+
+/* ---------------- Shelf context menu ---------------- */
+function showContextMenu(x, y, shelf) {
+  contextShelf = shelf;
+  const menu = document.getElementById('contextMenu');
+  document.getElementById('ctxTitle').textContent = shelf.userData.name;
+  menu.style.display = 'block';
+  const rect = menu.getBoundingClientRect();
+  menu.style.left = Math.max(8, Math.min(x, window.innerWidth  - rect.width  - 8)) + 'px';
+  menu.style.top  = Math.max(8, Math.min(y, window.innerHeight - rect.height - 8)) + 'px';
+}
+
+function hideContextMenu() {
+  document.getElementById('contextMenu').style.display = 'none';
+  contextShelf = null;
+}
+
+document.getElementById('ctxAddItem').addEventListener('click', () => {
+  if (!contextShelf) return;
+  const shelf = contextShelf;
+  hideContextMenu();
+  openItemDialogForShelf(shelf);
+});
+
+document.getElementById('ctxSelect').addEventListener('click', () => {
+  if (!contextShelf) return;
+  const shelf = contextShelf;
+  hideContextMenu();
+  selectObject(shelf);
+});
+
+document.getElementById('ctxDuplicate').addEventListener('click', () => {
+  if (!contextShelf) return;
+  const shelf = contextShelf;
+  hideContextMenu();
+  selectObject(shelf);
+  duplicateSelected();
+});
+
+document.getElementById('ctxDelete').addEventListener('click', () => {
+  if (!contextShelf) return;
+  const shelf = contextShelf;
+  hideContextMenu();
+  selectObject(shelf);
+  deleteSelected();
+});
+
+renderer.domElement.addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+  if (tcontrols.dragging || tcontrols.axis) return;
+  const obj = pickObject(e.clientX, e.clientY);
+  let grp = obj ? findGroup(obj) : null;
+  if (grp && grp.userData.type === 'item' && grp.userData.shelfId) {
+    const s = state.shelves.find(sh => sh.userData.id === grp.userData.shelfId);
+    if (s) grp = s;
+  }
+  if (grp && grp.userData.type === 'shelf') showContextMenu(e.clientX, e.clientY, grp);
+  else hideContextMenu();
+});
+
+window.addEventListener('pointerdown', (e) => {
+  const menu = document.getElementById('contextMenu');
+  if (menu.style.display !== 'block') return;
+  if (!menu.contains(e.target)) hideContextMenu();
+}, true);
+
+window.addEventListener('wheel', () => {
+  if (document.getElementById('contextMenu').style.display === 'block') hideContextMenu();
+}, { passive: true });
+
+/* ---------------- Demo content ---------------- */
+function loadDemo() {
+  state.groups = [
+    { id: 'g-electronics', name: 'Electronics', color: '#3b82f6' },
+    { id: 'g-food',        name: 'Food',        color: '#22c55e' },
+    { id: 'g-parts',       name: 'Parts',       color: '#f59e0b' }
+  ];
+
+  const demoShelves = [
+    { x: 2, z: 2, name: 'Shelf A1', levels: [
+      { name: 'Bottom', slots: 5 }, { name: 'Middle A', slots: 5 },
+      { name: 'Middle B', slots: 5 }, { name: 'Top', slots: 5 }
+    ]},
+    { x: 2, z: 5, name: 'Shelf A2', levels: [
+      { name: 'Bottom', slots: 4 }, { name: 'Middle', slots: 4 },
+      { name: 'Top', slots: 4 }
+    ]},
+    { x: 8, z: 2, name: 'Shelf B1', rotation: 90, levels: [
+      { name: 'L1', slots: 3 }, { name: 'L2', slots: 3 },
+      { name: 'L3', slots: 3 }, { name: 'L4', slots: 3 }, { name: 'L5', slots: 3 }
+    ]}
+  ];
+  const demoItems = [
+    { x: 1.5, y: 0, z: 1.8, name: 'Box-001', sku: 'SKU-001', qty: 12, groupId: 'g-electronics' },
+    { x: 2.5, y: 0, z: 1.8, name: 'Box-002', sku: 'SKU-002', qty: 4,  groupId: 'g-electronics' },
+    { x: 1.5, y: 0.45, z: 4.8, name: 'Box-003', sku: 'SKU-003', qty: 8, groupId: 'g-food' },
+    { x: 7.6, y: 0, z: 1.5, name: 'Pallet-01', sku: 'PLT-77', qty: 1, w: 0.8, h: 0.7, d: 0.8, groupId: 'g-parts' }
+  ];
+
+  demoShelves.forEach(s => {
+    const g = createShelfObject(s);
+    state.shelves.push(g);
+    scene.add(g);
+  });
+  demoItems.forEach(i => {
+    const g = createItemObject(i);
+    state.items.push(g);
+    scene.add(g);
+    autoAssociateItem(g);
+  });
+  fitCamera();
+}
+
+/* ---------------- Pointer interaction ---------------- */
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0) return;
+  if (tcontrols.axis) return;
+  downPos = { x: e.clientX, y: e.clientY, time: Date.now() };
+});
+
+renderer.domElement.addEventListener('pointerup', (e) => {
+  if (e.button !== 0 || !downPos) return;
+  const dx   = e.clientX - downPos.x;
+  const dy   = e.clientY - downPos.y;
+  const dist = Math.hypot(dx, dy);
+  const dt   = Date.now() - downPos.time;
+  downPos = null;
+
+  if (dist > 4 || dt > 350) return;
+
+  if (tool === 'shelf' || tool === 'item') {
+    placeAt(e.clientX, e.clientY, tool);
+    return;
+  }
+
+  const obj = pickObject(e.clientX, e.clientY);
+  selectObject(obj ? findGroup(obj) : null);
+});
+
+/* ---------------- Keyboard ---------------- */
+function isTypingTarget(e) {
+  const tag = (e.target.tagName || '').toLowerCase();
+  return tag === 'input' || tag === 'textarea' || tag === 'select';
+}
+
+window.addEventListener('keydown', (e) => {
+  if (isTypingTarget(e)) return;
+  const mod = e.ctrlKey || e.metaKey;
+
+  if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); saveFile(); return; }
+  if (mod && e.key.toLowerCase() === 'o') { e.preventDefault(); openFile(); return; }
+  if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); duplicateSelected(); return; }
+
+  if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteSelected(); return; }
+  if (e.key === 'Escape') {
+    hideContextMenu();
+    if (tool === 'shelf' || tool === 'item') {
+      setTool('select');
+      pendingShelfConfig = null;
+      pendingItemConfig  = null;
+      updateStatus();
+    } else {
+      selectObject(null);
+    }
+    return;
+  }
+  if (e.key === 'f' || e.key === 'F') { fitCamera(); return; }
+  if (e.key === 'g' || e.key === 'G') { if (selected) setTransformMode('translate'); return; }
+  if (e.key === 'r' || e.key === 'R') { if (selected) setTransformMode('rotate');    return; }
+  if (e.key === 't' || e.key === 'T') { if (selected) setTransformMode('scale');     return; }
+  if (e.key === 'v' || e.key === 'V') { setTool('select'); return; }
+  if (e.key === 'n' || e.key === 'N') { openShelfDialog(); return; }
+  if (e.key === 'i' || e.key === 'I') { openItemDialog();  return; }
+});
+
+/* WASD + Space/Shift tracking */
+window.addEventListener('keydown', (e) => {
+  if (isTypingTarget(e)) return;
+  if (anyDialogOpen()) return;
+  if (e.code === 'Space') e.preventDefault();   // don't click focused buttons or scroll
+  keysDown.add(e.code);
+});
+window.addEventListener('keyup', (e) => { keysDown.delete(e.code); });
+window.addEventListener('blur', () => keysDown.clear());
+
+/* ---------------- Snap toggle ---------------- */
+function applySnap() {
+  if (snapEnabled) {
+    tcontrols.setTranslationSnap(state.grid.cell);
+    tcontrols.setRotationSnap(THREE.MathUtils.degToRad(15));
+  } else {
+    tcontrols.setTranslationSnap(null);
+    tcontrols.setRotationSnap(null);
+  }
+}
+document.getElementById('snapChk').addEventListener('change', (e) => {
+  snapEnabled = e.target.checked;
+  applySnap();
+});
+applySnap();
+
+/* ---------------- Toolbar buttons ---------------- */
+document.querySelectorAll('.tool').forEach(b => {
+  b.addEventListener('click', () => {
+    const t = b.dataset.tool;
+    if (t === 'shelf') openShelfDialog();
+    else if (t === 'item') openItemDialog();
+    else setTool(t);
+  });
+});
+document.getElementById('btnGroups').addEventListener('click', openGroupDialog);
+document.getElementById('btnFit').addEventListener('click', fitCamera);
+document.getElementById('btnTop').addEventListener('click', setTopView);
+document.getElementById('btnNew').addEventListener('click', newMap);
+document.getElementById('btnOpen').addEventListener('click', openFile);
+document.getElementById('btnSave').addEventListener('click', saveFile);
+
+document.getElementById('fileInput').addEventListener('change', async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  try {
+    applyData(JSON.parse(await f.text()));
+    autosave(); markClean();
+    toast('Opened ' + f.name);
+  } catch (err) {
+    toast('Invalid JSON file');
+  }
+  e.target.value = '';
+});
+
+/* ---------------- Resize ---------------- */
+function resize() {
+  const w = viewport.clientWidth;
+  const h = viewport.clientHeight;
+  if (w === 0 || h === 0) return;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+}
+new ResizeObserver(resize).observe(viewport);
+
+/* ---------------- Render loop ---------------- */
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.1);
+  updateCameraMovement(dt);
+  orbit.update();
+  renderer.render(scene, camera);
+}
+
+/* ---------------- Boot ---------------- */
+async function boot() {
+  resize();
+  try {
+    const h = await idbGet('fileHandle');
+    if (h) fileHandle = h;
+  } catch (e) {}
+
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (raw) {
+      applyData(JSON.parse(raw));
+      buildProps();
+      animate();
+      return;
+    }
+  } catch (e) {}
+
+  loadDemo();
+  buildProps();
+  updateStatus();
+  animate();
+}
+
+boot();
+</script>
+
+</body>
+</html>

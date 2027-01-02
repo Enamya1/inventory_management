@@ -29,8 +29,11 @@ datas = [
     # 3D inventory map: render.html is executed by map_view.py inside a Qt
     # WebEngine view and map_data.json is the default warehouse layout. Both are
     # placed at the bundle root, where map_view.py looks for them when frozen.
-    (str(PROJECT_DIR / "test_unit" / "render.html"), "."),
+    (str(SOURCE_DIR / "render.html"), "."),
     (str(SOURCE_DIR / "map_data.json"), "."),
+    # Standalone map builder opened by the rail's "Map Builder" button via
+    # QDesktopServices; it lives next to the UI module (bundle root when frozen).
+    (str(SOURCE_DIR / "3d_map_maker.html"), "."),
 ]
 
 # matplotlib's Qt backend is imported lazily, so tell PyInstaller to bundle it.

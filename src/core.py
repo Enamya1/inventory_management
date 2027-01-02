@@ -36,7 +36,7 @@ except ImportError:
     SimpleDocTemplate = None
 
 APP_NAME = "TLS Inventory Manager"
-APP_VERSION = "1.0.0"
+APP_VERSION = "0.0.1"
 
 
 def app_base_dir() -> Path:
