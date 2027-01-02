@@ -27,6 +27,33 @@ needs no Python installation on the target PC.
 
 ## Features
 
+The window is built around a persistent **left navigation rail** with six pages,
+each carrying its own accent colour:
+
+| Page | Purpose |
+| --- | --- |
+| **Dashboard** | Workbook overview, headline figures and the interactive 3D inventory map. |
+| **Inventory Excel** | The equipment table (import / edit / search / save). |
+| **New Dispatch Receipt** | Build and export a dispatch document (bon de sortie). |
+| **Dispatch Templates** | Create and edit reusable document templates. |
+| **Dispatch History** | Every saved dispatch, with its returned / cancelled status. |
+| **Charts** | Graphical breakdowns of the inventory with image export. |
+
+Two map tools sit at the foot of the rail, next to the version label:
+**Map Builder** and **Upload Map**.
+
+**Dashboard & 3D inventory map**
+
+- The Dashboard shows the workbook status, headline figures (items, active
+  dispatches, receipts, categories, units) and an inspector with the current
+  workbook context.
+- Its centrepiece is an **interactive 3D warehouse map**, rendered by a three.js
+  view (`render.html`) hosted in a Qt WebEngine panel. Locations are coloured by
+  their reservation state and can be orbited and zoomed.
+- **Full screen** shows the map on its own; press `Esc` (or the **Exit** button)
+  to return.
+- The map layout is read from `src/map_data.json`.
+
 **Inventory**
 
 - Import an Excel workbook (sheet `Feuil1`); the app copies it into its local
@@ -37,11 +64,21 @@ needs no Python installation on the target PC.
 - `data/config.json` remembers the selected workbook so it reloads automatically
   on the next launch.
 
+**Map tools**
+
+- **Map Builder** (rail footer) opens the bundled standalone **3D map maker**
+  (`3d_map_maker.html`) in your default web browser so you can build or adjust a
+  warehouse layout.
+- **Upload Map** (rail footer) lets you pick a `.json` map file. The file is
+  validated before it replaces the app's map data (`map_data.json`), and the 3D
+  map reloads immediately. Clear messages are shown for unreadable files, invalid
+  JSON, or JSON that is not an object/array.
+
 **Dispatch receipts**
 
 - Build your own document templates (title/subtitle, header & footer lines,
   signature cells, metadata fields and table columns) in the *Dispatch Templates*
-  tab. Templates are stored as a paired `.json` + `.txt` file.
+  page. Templates are stored as a paired `.json` + `.txt` file.
 - Three base templates ship with the app (🇫🇷 French, 🇬🇧 English, 🇸🇦 Arabic); the
   **FR / EN / AR** buttons start a new template from the matching base.
 - Prepare a receipt from live inventory data; the *Add Equipment* box offers a
@@ -56,6 +93,12 @@ needs no Python installation on the target PC.
   | **Print PDF** | Generates the PDF and opens the system print dialog. |
 - Keep dispatch history locally; active dispatches reduce available stock.
 - Mark a dispatch **Returned** or **Cancelled** to release its quantities.
+
+**Charts**
+
+- Graphical breakdowns of the inventory, drawn with Matplotlib.
+- Filter by brand and by category, and sort ascending/descending.
+- Export the pie, bar and multi-series charts to image files.
 
 **General**
 
@@ -112,8 +155,8 @@ Excel workbook is **not** bundled — the user selects it on first launch.
 
 1. Push the code to `main`.
 2. On GitHub: **Releases → Draft a new release**.
-3. **Choose a tag** → e.g. `v1.0.0` → *Create new tag*.
-4. Title: `TLS Inventory Manager v1.0.0`.
+3. **Choose a tag** → e.g. `v0.0.1` → *Create new tag*.
+4. Title: `TLS Inventory Manager v0.0.1`.
 5. Drag `installer\TLSInventoryManager_Setup.exe` into **Attach binaries**.
 6. **Publish release** — the permanent link is then
    `https://github.com/Enamya1/inventory_management/releases/latest`.
@@ -121,9 +164,9 @@ Excel workbook is **not** bundled — the user selects it on first launch.
 With the [GitHub CLI](https://cli.github.com/):
 
 ```powershell
-git tag v1.0.0
-git push origin v1.0.0
-gh release create v1.0.0 "installer\TLSInventoryManager_Setup.exe" --title "TLS Inventory Manager v1.0.0"
+git tag v0.0.1
+git push origin v0.0.1
+gh release create v0.0.1 "installer\TLSInventoryManager_Setup.exe" --title "TLS Inventory Manager v0.0.1"
 ```
 
 ---
@@ -135,7 +178,11 @@ sono_inv_managment/
 ├── src/
 │   ├── tls_inventory_manager.py      # entry point (thin launcher)
 │   ├── core.py                       # business logic (Excel, templates, PDF/i18n)
-│   └── ui.py                         # PySide6 user interface
+│   ├── ui.py                         # PySide6 user interface
+│   ├── map_view.py                   # 3D map widget (hosts render.html)
+│   ├── render.html                   # three.js 3D inventory map renderer
+│   ├── 3d_map_maker.html             # standalone 3D map maker (Map Builder)
+│   └── map_data.json                 # default warehouse layout
 ├── resources/
 │   ├── translations.json             # UI text (en / fr / ar)
 │   ├── product-management.ico        # application icon
@@ -184,10 +231,14 @@ location. When you move to another PC, copy both the `data` folder and the
 - Create or edit a dispatch template and confirm it is saved in `data/dispatch_templates`.
 - Create a small test dispatch and confirm **both** the Excel file and the PDF are
   written with data matching the selected template.
-- Click **Save dispatch** and confirm the receipt appears in the Dispatch History tab.
+- Click **Save dispatch** and confirm the receipt appears in the Dispatch History page.
 - Export to Excel and confirm a copy is created in `data/dispatch_exports` and can
-  be reopened from the History tab (**Open Excel**).
+  be reopened from the History page (**Open Excel**).
 - Confirm stock is reduced while the dispatch is *En cours* and released when marked *Returned*.
+- Confirm the Dashboard's 3D map renders and that **Full screen** / `Esc` work.
+- Click **Map Builder** and confirm `3d_map_maker.html` opens in your browser.
+- Click **Upload Map**, pick a `.json` map file, and confirm the map reloads; then
+  try an invalid file and confirm the error message appears.
 - Test installation on a separate Windows computer.
 
 ---
